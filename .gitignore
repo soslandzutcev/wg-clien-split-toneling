@@ -1,0 +1,25 @@
+/workfiles/
+/build/
+/dist/
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.log
+*.pdb
+*.msi
+*.wixobj
+*.wixpdb
+
+# Local VPN profiles and secrets
+*.conf
+*.dpapi
+*.profile
+*.key
+*.pem
+*.pfx
+*.p12
+.env
+.env.*
+!.env.example

@@ -1,0 +1,148 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WG Split" Width="506" Height="694" MinWidth="470" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="#F3F6FA" Foreground="#162940"
+        FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="#E5EDF6"/>
+      <Setter Property="Foreground" Value="#173655"/>
+      <Setter Property="Padding" Value="15,9"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Box" CornerRadius="9" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+              <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".83"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".65"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".55"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#519CFF"/><Setter TargetName="Box" Property="BorderThickness" Value="2"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Margin" Value="0,10"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="6,0"/>
+      <Setter Property="FontSize" Value="15"/>
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="20,16"/>
+      <Setter Property="Margin" Value="0,14,0,0"/>
+      <Setter Property="BorderBrush" Value="#DEE6EF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#526880"/>
+    </Style>
+    <Style x:Key="Detail" TargetType="TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="MaxWidth" Value="245"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#152E48"/>
+      <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="24,0">
+    <DockPanel DockPanel.Dock="Top" Height="76" LastChildFill="False">
+      <Border Width="36" Height="36" Background="#133150" CornerRadius="10">
+        <Path Data="M 0 20 L 0 14 Q 0 10 5 10 L 15 10 M 10 5 L 15 10 10 15 M 0 15 L 0 5 Q 0 0 5 0 L 19 0"
+              Stroke="#66E2C7" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <TextBlock Text="WG Split" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="11,0"/>
+      <Button Name="Settings" DockPanel.Dock="Right" VerticalAlignment="Center" Background="Transparent" Padding="8,8">
+        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" VerticalAlignment="Center" FontSize="16" Margin="0,0,8,0"/><TextBlock Name="NavLabel" Text="Settings"/></StackPanel>
+      </Button>
+    </DockPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,0,15">
+        <StackPanel Name="Dashboard">
+          <Border CornerRadius="17" Background="#112B47" ClipToBounds="True">
+            <Grid Height="181">
+              <Canvas Name="Terrain" ClipToBounds="True" IsHitTestVisible="False" Margin="8"/>
+              <StackPanel Margin="22,20,20,18">
+                <StackPanel Orientation="Horizontal">
+                  <Ellipse Name="Dot" Fill="#A9BDCF" Width="8" Height="8" Margin="0,1,8,0"/>
+                  <TextBlock Name="Badge" Text="WIREGUARD   /   IPv4" FontSize="12" FontWeight="SemiBold" Foreground="#C3D7E8"/>
+                </StackPanel>
+                <TextBlock Name="Headline" Text="Checking status" FontSize="28" FontWeight="SemiBold" Foreground="White" Margin="0,6,0,0"/>
+                <TextBlock Name="Caption" Text="Looking for the local service…" Foreground="#C6D9E8" FontSize="13" Margin="0,3,0,17"/>
+                <Button Name="Toggle" Background="#65E5C5" Foreground="#0C3040" HorizontalAlignment="Left" MinWidth="145" Height="42" IsEnabled="False">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Name="PowerIcon" FontFamily="Segoe MDL2 Assets" Text="&#xE7E8;" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                    <TextBlock Name="ActionText" Text="Connect"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,10">
+                <Button Name="Remove" DockPanel.Dock="Right" Padding="3,0" Background="Transparent" Foreground="#AC3740" Content="Remove" FontSize="12" Visibility="Collapsed"/>
+                <TextBlock Text="VPN PROFILE" Style="{StaticResource Label}"/>
+              </DockPanel>
+              <DockPanel LastChildFill="True">
+                <Button Name="Import" DockPanel.Dock="Right" Content="+  Import .conf" Background="#DFEEFF" Foreground="#1459AC" Margin="10,0,0,0"/>
+                <Grid>
+                  <ComboBox Name="Profiles" DisplayMemberPath="Name" Padding="8,6" VerticalContentAlignment="Center" AutomationProperties.Name="VPN profile"/>
+                  <TextBlock Name="Empty" Text="No profiles yet" Foreground="#526880" VerticalAlignment="Center" Margin="10,0" IsHitTestVisible="False"/>
+                </Grid>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="TUNNEL DETAILS" Style="{StaticResource Label}" Margin="0,0,0,7"/>
+              <Grid TextBlock.Foreground="#526880">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <TextBlock Text="Endpoint"/><TextBlock Name="Endpoint" Grid.Column="1" Style="{StaticResource Detail}"/>
+                <TextBlock Grid.Row="1" Text="Local IPv4"/><TextBlock Grid.Row="1" Grid.Column="1" Name="Address" Style="{StaticResource Detail}"/>
+                <TextBlock Grid.Row="2" Text="Allowed IPs"/><TextBlock Grid.Row="2" Grid.Column="1" Name="Routes" Style="{StaticResource Detail}"/>
+                <TextBlock Grid.Row="3" Text="DNS"/><TextBlock Grid.Row="3" Grid.Column="1" Name="Dns" Style="{StaticResource Detail}"/>
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Name="Note" Margin="4,12,4,0" Foreground="#526880" FontSize="13" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Name="Preferences" Visibility="Collapsed">
+          <TextBlock Text="Settings" FontSize="26" FontWeight="SemiBold"/>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="DESKTOP" Style="{StaticResource Label}"/>
+              <CheckBox Name="AutoStart" Content="Launch at Windows sign-in"/>
+              <CheckBox Name="Hidden" Content="Start in the system tray"/>
+              <CheckBox Name="Minimize" Content="Minimize to the system tray"/>
+              <CheckBox Name="CloseTray" Content="Keep running when the window closes"/>
+              <CheckBox Name="Notifications" Content="Show connection notifications"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="ABOUT THIS BUILD" Style="{StaticResource Label}"/>
+              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.1.0  ·  Windows x64  ·  WireGuardNT"/>
+              <TextBlock Foreground="#526880" TextWrapping="Wrap" Text="Closing the app leaves the tunnel running until you disconnect or shut down Windows. Launching the app does not automatically connect."/>
+              <TextBlock Foreground="#526880" Margin="0,10,0,0" TextWrapping="Wrap" Text="One IPv4 peer per profile. Routing follows AllowedIPs. No additional kill switch or IPv6 filtering is provided by WG Split."/>
+              <Button Name="Website" Content="Get WireGuard for Windows  ↗" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

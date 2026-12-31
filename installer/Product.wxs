@@ -1,0 +1,55 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="WG Split" Language="1033" Version="0.1.0" Manufacturer="WG Split"
+           UpgradeCode="8D730E30-74D6-4D01-9DC5-D38DE7138740">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version of WG Split is already installed."/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="WGSplit.ico" SourceFile="build\WGSplit.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="WGSplit.ico"/>
+    <Property Id="NETRELEASE"><RegistrySearch Id="Framework" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Win64="yes"/></Property>
+    <Property Id="OSBUILD"><RegistrySearch Id="WindowsBuildNumber" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuild" Type="raw" Win64="yes"/></Property>
+    <Condition Message="WG Split requires 64-bit Windows 10 or later and .NET Framework 4.8.">
+      Installed OR (VersionNT64 AND OSBUILD &gt;= 10240 AND NETRELEASE &gt;= "#528040")
+    </Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="AppDirectory" Name="WGSplit">
+          <Component Id="Desktop" Guid="49DAB76E-3262-411D-B6DF-27E1B30AA4EF" Win64="yes">
+            <File Id="DesktopExe" Source="build\WGSplit.exe" KeyPath="yes">
+              <Shortcut Id="LaunchApp" Directory="ProgramMenuFolder" Name="WG Split" WorkingDirectory="AppDirectory"
+                        Advertise="yes" Icon="WGSplit.ico"/>
+            </File>
+          </Component>
+          <Component Id="Core" Guid="7C1A1969-5485-4EC3-A1D7-6E502CF507A9" Win64="yes">
+            <File Id="Library" Source="build\WGSplit.Core.dll" KeyPath="yes"/>
+          </Component>
+          <Component Id="Broker" Guid="ACEA43B9-39FB-4B21-9B22-9C51AAB48392" Win64="yes">
+            <File Id="ServiceExe" Source="build\WGSplitBroker.exe" KeyPath="yes"/>
+            <RegistryValue Root="HKLM" Key="SOFTWARE\WGSplit" Name="Owner" Value="[UserSID]" Type="string"/>
+            <ServiceInstall Id="InstallBroker" Name="WGSplitBroker" DisplayName="WG Split Service"
+                Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes" Account="LocalSystem"
+                Description="Controls the WG Split WireGuard tunnel for the installing user."/>
+            <ServiceControl Id="ControlBroker" Name="WGSplitBroker" Start="install" Stop="both" Remove="uninstall" Wait="yes"/>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+    </Directory>
+    <Feature Id="Client" Title="WG Split" Level="1">
+      <ComponentRef Id="Desktop"/>
+      <ComponentRef Id="Core"/>
+      <ComponentRef Id="Broker"/>
+    </Feature>
+    <CustomAction Id="ClearStartup" FileKey="DesktopExe" ExeCommand="--remove-startup" Execute="immediate" Return="ignore"/>
+    <InstallExecuteSequence>
+      <Custom Action="ClearStartup" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+    <UI>
+      <UIRef Id="WixUI_InstallDir"/>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="10">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10">NOT Installed</Publish>
+    </UI>
+    <Property Id="WIXUI_INSTALLDIR" Value="AppDirectory"/>
+  </Product>
+</Wix>

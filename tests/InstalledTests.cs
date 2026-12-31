@@ -1,0 +1,44 @@
+﻿using System;
+using System.IO;
+using System.Net.NetworkInformation;
+using System.Linq;
+using System.Threading;
+
+namespace WGSplit
+{
+    internal static partial class Tests
+    {
+        static void InstalledTests()
+        {
+            Assert(Environment.GetEnvironmentVariable("WG_TEST_ENV") == "github-hosted", "Requires disposable CI");
+            var initial = Protocol.Send(new Request { Command = "status" });
+            Assert(initial.State == "off", "Expected WireGuard to be installed and idle.");
+            Console.WriteLine("Installed broker answered the status query.");
+
+            string config = "[Interface]\nAddress = 192.0.2.2/32\nPrivateKey = " + Key() +
+                "\n[Peer]\nPublicKey = " + Key() + "\nEndpoint = 127.0.0.1:51828\nAllowedIPs = 192.0.2.1/32\n";
+            string id = Guid.NewGuid().ToString("N");
+            var request = new Request { Command = "connect", Id = id, Config = config };
+            var active = Protocol.Send(request);
+            Assert(active.State == "on" && active.Id == id, "Connect failed. " + active.State + " " + active.Error);
+            Assert(active.Handshake == 0, "No peer should be listening.");
+            Assert(SpinWait.SpinUntil(() => NetworkInterface.GetAllNetworkInterfaces()
+                .Any(n => n.Name == Tunnel.Name && n.GetIPProperties().UnicastAddresses
+                .Any(a => a.Address.ToString() == "192.0.2.2")), 10000), "Missing WireGuardNT address");
+            Console.WriteLine("WireGuardNT adapter and IPv4 address verified.");
+            var stale = Protocol.Send(new Request { Command = "disconnect", ExpectedId = "stale" });
+            Assert(stale.Active && stale.Error.Length > 0, "Stale request accepted.");
+            request.Command = "switch";
+            request.ExpectedId = id;
+            request.Id = Guid.NewGuid().ToString("N");
+            request.Config = config.Replace("192.0.2.2", "192.0.2.3");
+            var next = Protocol.Send(request);
+            Assert(next.State == "on" && next.Id == request.Id, "Switch failed. " + next.Error);
+            var stopped = Protocol.Send(new Request { Command = "disconnect", ExpectedId = request.Id });
+            Assert(stopped.State == "off", "Disconnect failed. " + stopped.Error);
+            Console.WriteLine("Switch and disconnect verified.");
+            request.Command = "connect";
+            Assert(Protocol.Send(request).Active, "Could not reconnect before uninstall.");
+        }
+    }
+}

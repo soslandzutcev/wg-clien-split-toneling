@@ -1,0 +1,89 @@
+﻿using System;
+using System.IO;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.ServiceProcess;
+using System.Threading;
+using Microsoft.Win32;
+
+namespace WGSplit
+{
+    internal sealed class Broker : ServiceBase
+    {
+        readonly object changes = new object();
+        NamedPipeServerStream pipe;
+        volatile bool stopping;
+
+        public Broker()
+        {
+            ServiceName = Protocol.Service;
+            CanShutdown = true;
+            AutoLog = false;
+        }
+
+        public static void Main() { Run(new Broker()); }
+
+        protected override void OnStart(string[] args)
+        {
+            var owner = new SecurityIdentifier((string)Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WGSplit", "Owner", null));
+            var acl = new PipeSecurity();
+            acl.SetAccessRuleProtection(true, false);
+            acl.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
+                PipeAccessRights.FullControl, AccessControlType.Deny));
+            acl.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, AccessControlType.Allow));
+            acl.AddAccessRule(new PipeAccessRule(owner, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+            pipe = new NamedPipeServerStream(Protocol.Pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous, 8192, 8192, acl);
+            new Thread(Serve) { IsBackground = true }.Start();
+        }
+
+        void Serve()
+        {
+            while (!stopping)
+            {
+                try
+                {
+                    pipe.WaitForConnection();
+                    Request request = Protocol.Read<Request>(pipe, 3000);
+                    Status answer;
+                    lock (changes)
+                    {
+                        if (stopping) break;
+                        try { answer = Tunnel.Handle(request); }
+                        catch
+                        {
+                            answer = new Status { State = "unknown", Error = "Cannot verify the tunnel. Check Windows Services and WireGuard." };
+                        }
+                    }
+                    Protocol.Write(pipe, answer);
+                    pipe.ReadAsync(new byte[1], 0, 1).Wait(2000);
+                }
+                catch { if (!stopping) Thread.Sleep(100); }
+                finally
+                {
+                    try { if (pipe.IsConnected) pipe.Disconnect(); }
+                    catch (IOException) {}
+                    catch (ObjectDisposedException) {}
+                }
+            }
+        }
+
+        protected override void OnStop()
+        {
+            stopping = true;
+            RequestAdditionalTime(60000);
+            lock (changes)
+            {
+                pipe.Dispose();
+                Tunnel.Stop();
+            }
+        }
+
+        protected override void OnShutdown()
+        {
+            stopping = true;
+            lock (changes) { Tunnel.Stop(); }
+        }
+    }
+}
