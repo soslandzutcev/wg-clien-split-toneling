@@ -16,11 +16,38 @@ namespace WGSplit
         public readonly Button Power, Import, Remove;
         public bool InSettings;
         bool expanded;
+        bool shortWindow;
         bool? hadProfile;
+
+        internal void FitDetails(double workHeight)
+        {
+            shortWindow = workHeight < 730;
+            foreach (var child in Find<StackPanel>("Details").Children)
+            {
+                var card = child as Border;
+                if (card == null) continue;
+                if (shortWindow)
+                {
+                    card.Padding = new Thickness(16, 6, 16, 6);
+                    card.Margin = new Thickness(0, 5, 0, 0);
+                }
+                else
+                {
+                    card.ClearValue(Border.PaddingProperty);
+                    card.ClearValue(FrameworkElement.MarginProperty);
+                }
+            }
+            Expand(expanded);
+        }
 
         public void Expand(bool show)
         {
             expanded = show;
+            bool tight = shortWindow && show;
+            Find<DockPanel>("Header").Height = tight ? 54 : show ? 60 : 76;
+            Find<Grid>("StatusPanel").Height = tight ? 140 : show ? 152 : 181;
+            Find<TextBlock>("Caption").Margin = new Thickness(0, 3, 0, show ? 9 : 17);
+            Find<DockPanel>("Summary").Margin = new Thickness(4, show ? 5 : 12, 0, 0);
             Find<StackPanel>("Details").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             Find<TextBlock>("DetailsLabel").Text = show ? "Hide details" : "Show details";
             Find<TextBlock>("Chevron").Text = show ? "\uE70E" : "\uE70D";
@@ -38,6 +65,7 @@ namespace WGSplit
             using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 Window = (Window)XamlReader.Load(xaml);
             Window.MaxHeight = SystemParameters.WorkArea.Height;
+            FitDetails(Window.MaxHeight);
             Window.SizeChanged += delegate {
                 var area = SystemParameters.WorkArea;
                 if (Window.Top >= area.Top && Window.Top <= area.Bottom && Window.Top + Window.ActualHeight > area.Bottom)
@@ -167,8 +195,9 @@ namespace WGSplit
             Import.IsEnabled = !busy;
             Find<Button>("Manual").IsEnabled = Import.IsEnabled;
             Find<Button>("SaveProfile").IsEnabled = Import.IsEnabled;
-            Remove.Visibility = p != null && !active ? Visibility.Visible : Visibility.Collapsed;
-            Remove.IsEnabled = !busy && (ready || missing);
+            Remove.Visibility = List.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Remove.IsEnabled = !busy && (ready || missing || active);
+            Remove.ToolTip = active && List.Items.Count > 1 ? "Choose a profile to remove" : "Remove this VPN profile";
             Power.IsEnabled = !busy && (missing || active || (ready && p != null));
         }
     }

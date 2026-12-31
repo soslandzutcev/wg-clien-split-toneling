@@ -36,7 +36,11 @@ namespace WGSplit
             request.Config = config.Replace("192.0.2.2", "192.0.2.3");
             var next = Protocol.Send(request);
             Assert(next.State == "on" && next.Id == request.Id, "Switch failed. " + next.Error);
-            var stopped = Protocol.Send(new Request { Command = "disconnect", ExpectedId = request.Id });
+            var denied = Protocol.Send(new Request { Command = "forget", Id = request.Id, ExpectedId = id });
+            Assert(denied.Active && denied.Id == request.Id && denied.Error.Length > 0, "Removal requires matching active profile");
+            var inactive = Protocol.Send(new Request { Command = "forget", Id = Guid.NewGuid().ToString("N") });
+            Assert(inactive.Active && inactive.Id == request.Id && inactive.Error.Length == 0, "Inactive removal keeps tunnel");
+            var stopped = Protocol.Send(new Request { Command = "forget", Id = request.Id, ExpectedId = request.Id });
             Assert(stopped.State == "off", "Disconnect failed. " + stopped.Error);
             var other = Protocol.Send(new Request { Command = "status", Id = Guid.NewGuid().ToString("N") });
             Assert(other.Usage != null && other.Usage.TotalRx == 0 && other.Usage.TotalTx == 0, "Fresh profile starts empty");

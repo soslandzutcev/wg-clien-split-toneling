@@ -98,7 +98,22 @@ namespace WGSplit
             Assert(view.Find<TextBlock>("TotalRx").Text == "—", "No history shown for another profile");
             view.Paint(profile, onlineState, null);
             Assert(view.Find<TextBlock>("Headline").Text == "Connected", "Recent handshake");
+            Assert(view.Remove.IsEnabled && view.Remove.Visibility == Visibility.Visible, "Remove while connected");
+            view.UpdateSpeed(new Status { State = "on", Received = onlineState.Received - 2450000, Sent = onlineState.Sent - 135000 }, 0);
+            view.UpdateSpeed(onlineState, 1);
+            Assert(view.Find<TextBlock>("RateRx").Text == "2.45 MB/s" &&
+                view.Find<TextBlock>("RateTx").Text == "135 KB/s", "Session speed labels");
+            view.FitDetails(800);
+            content.Measure(new Size(526, double.PositiveInfinity));
+            Console.WriteLine("Expanded dashboard height: {0} DIP", content.DesiredSize.Height);
+            Assert(content.DesiredSize.Height <= 680, "Expanded dashboard fits a short work area");
             Snapshot(view, "connected");
+            view.FitDetails(670);
+            Snapshot(view, "connected-small");
+            content.Measure(new Size(526, double.PositiveInfinity));
+            Console.WriteLine("Short dashboard height: {0} DIP", content.DesiredSize.Height);
+            Assert(content.DesiredSize.Height <= 620, "Compact spacing for high DPI work areas");
+            view.FitDetails(800);
             view.Navigate(true);
             Assert(view.Find<StackPanel>("Preferences").Visibility == Visibility.Visible, "Settings");
             Snapshot(view, "settings");

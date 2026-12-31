@@ -11,8 +11,8 @@ Manage profiles from the desktop or system tray. Windows selects the outgoing in
 ## Install
 
 1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
-2. Download the versioned Windows installer (for example, `WGSplit-v0.4.0-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
-3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.4.0-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
+2. Download the versioned Windows installer (for example, `WGSplit-v0.4.1-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.4.1-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run the downloaded MSI and approve installation of **WG Split Service**. Leave **Launch WG Split** checked and click **Finish** to start the app, or clear it and open the app later from the Start menu. Launching the app does not connect a VPN. Silent installation does not launch the desktop app.
 
 ## Connect a profile
@@ -34,7 +34,7 @@ Review the endpoint, local address, allowed IPs and DNS servers before choosing 
 
 ### VPN traffic
 
-The compact window shows received (↓) and sent (↑) bytes for the current VPN session. **Show details** lists both directions for today, the current calendar month and all time for the selected profile. Units are decimal (1 MB = 1,000,000 bytes). These are WireGuardNT peer counters. They exclude direct traffic and may include tunnel overhead.
+The compact window shows received (↓) and sent (↑) bytes for the current VPN session. Below each counter, the transfer rate in bytes per second uses a rolling three-second average. After a connection or window restore, the rate uses the available samples until three seconds have elapsed. **Show details** lists both directions for today, the current calendar month and all time for the selected profile. Units are decimal (1 MB = 1,000,000 bytes). These are WireGuardNT peer counters. They exclude direct traffic and may include tunnel overhead.
 
 The visible window updates once per second while connected. The service keeps totals in memory even when the desktop app closes. It saves changed totals approximately hourly, near local midnight and at session end. A crash can lose the latest interval. Traffic around midnight is attributed to the day of the sample. Tracking starts with v0.4.0.
 
@@ -83,7 +83,7 @@ Windows applies routes to all processes. Explicit country IP rules take priority
 
 Profiles are encrypted with Windows DPAPI for the current user under `%LOCALAPPDATA%\WGSplit\Profiles`. The service passes the session configuration to WireGuardNT in memory. The original file stays where you imported it. Keep it private and out of version control.
 
-To remove saved profiles, disconnect and choose **Remove** for each one before uninstalling. Quit the app and uninstall **WG Split** from Windows Settings. Original files, remaining user profiles and any independent installation of WireGuard for Windows are retained.
+Choose **Show details → Remove** to delete a saved profile and its traffic totals. When connected with several profiles, select which one to remove. Removing the active profile asks for confirmation before disconnecting. Removing another profile leaves the tunnel running. Quit the app and uninstall **WG Split** from Windows Settings. Original files, remaining user profiles and any independent installation of WireGuard for Windows are retained.
 
 ## Build and test
 
@@ -103,7 +103,7 @@ The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64*
 
 ## Code signing policy
 
-Current releases through v0.4.0 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
+Current releases through v0.4.1 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
 
 The repository owner [soslandzutcev](https://github.com/soslandzutcev) maintains the code, reviews contributions and is responsible for approving signing requests. The [setup guide](installer/Signing.md) describes the approval and signature checks.
 

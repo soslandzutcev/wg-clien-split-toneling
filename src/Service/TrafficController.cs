@@ -49,11 +49,21 @@ namespace WGSplit
             if (request.Command == "forget")
             {
                 Guid removed;
-                if (state.Active || !Guid.TryParseExact(request.Id, "N", out removed)) throw new InvalidDataException();
+                if (!Guid.TryParseExact(request.Id, "N", out removed)) throw new InvalidDataException();
                 string key = removed.ToString("N");
+                if (state.Active && state.Id == key)
+                {
+                    if (request.ExpectedId != key)
+                    {
+                        state.Error = "This profile is now connected. Confirm disconnection before removing it.";
+                        return state;
+                    }
+                    Stop();
+                    state = Inspect();
+                }
                 TrafficMeter.Remove(key);
                 if (key == cachedId) { meter = null; cachedId = null; }
-                state.Usage = null;
+                if (!state.Active) state.Usage = null;
                 return state;
             }
             if (request.Command == "status") return state;

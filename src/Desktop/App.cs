@@ -82,8 +82,14 @@ namespace WGSplit
                 Update();
                 if (Selected != null && !state.Active) Refresh("status");
             };
-            Screen.IsVisibleChanged += delegate { if (Screen.IsVisible) Refresh("status"); };
-            Screen.StateChanged += delegate { if (Screen.WindowState == WindowState.Normal) Refresh("status"); };
+            Screen.IsVisibleChanged += delegate {
+                if (Screen.IsVisible) Refresh("status");
+                else view.UpdateSpeed(null, 0);
+            };
+            Screen.StateChanged += delegate {
+                if (Screen.WindowState == WindowState.Normal) Refresh("status");
+                else view.UpdateSpeed(null, 0);
+            };
             timer.Tick += delegate { Refresh("status"); };
             Update();
             if (!Enabled("Hidden") || unreadable) Show();
@@ -115,24 +121,52 @@ namespace WGSplit
             catch { Alert("Could not import this file. Check its encoding and file permissions."); }
         }
 
-        async void Remove()
+        void Remove()
         {
-            Profile item = Selected;
-            if (item == null || state.Active || pending != null) return;
-            if (MessageBox.Show(Screen, "Remove this profile and its traffic totals? Make sure you have a backup.", "Remove profile",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (pending != null) return;
+            if (!state.Active || profiles.Count == 1)
+            {
+                ConfirmRemoval(Selected ?? profiles.FirstOrDefault());
+                return;
+            }
+            var options = new ContextMenu { PlacementTarget = view.Remove,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            foreach (var profile in profiles)
+            {
+                var option = new MenuItem {
+                    Header = new TextBlock { Text = profile.Name + (state.Id == profile.Id.ToString("N") ? "  (active)" : "") },
+                    Padding = new Thickness(10, 6, 12, 6)
+                };
+                option.Click += delegate { ConfirmRemoval(profile); };
+                options.Items.Add(option);
+            }
+            options.IsOpen = true;
+        }
+
+        async void ConfirmRemoval(Profile item)
+        {
+            if (item == null || pending != null || !profiles.Contains(item)) return;
+            string id = item.Id.ToString("N");
+            bool disconnect = state.Active && state.Id == id;
+            string message = (disconnect ? "Disconnect and remove " : "Remove ") + "“" + item.Name +
+                "” and its traffic totals?\n\nThe saved configuration will be deleted. Keep a backup if you need it again.";
+            if (MessageBox.Show(Screen, message, "Remove VPN profile", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             try
             {
                 pending = "Removing profile";
                 Update();
                 if (polling != null) await polling;
-                var forget = new Request { Command = "forget", Id = item.Id.ToString("N") };
+                var forget = new Request { Command = "forget", Id = id, ExpectedId = disconnect ? id : null };
                 var answer = await Task.Run(() => Protocol.Send(forget));
-                if (answer.Active || answer.State == "unknown") throw new IOException();
+                if (!string.IsNullOrEmpty(answer.Error)) { Alert(answer.Error); return; }
+                if (answer.State == "unknown" || (answer.Active && answer.Id == id)) throw new IOException();
+                state = answer;
+                if (!answer.Active) view.UpdateSpeed(null, 0);
                 File.Delete(vault.PathFor(item.Id));
                 profiles.Remove(item);
-                view.List.SelectedItem = profiles.FirstOrDefault();
-                Update();
+                view.List.SelectedItem = state.Active ? profiles.FirstOrDefault(p => p.Id.ToString("N") == state.Id)
+                    : profiles.FirstOrDefault();
             }
             catch { Alert("Could not remove the profile and traffic totals. Check the WG Split service."); }
             finally
@@ -196,6 +230,7 @@ namespace WGSplit
             pending = null;
             polling = null;
             bool visible = Screen.IsVisible && Screen.WindowState != WindowState.Minimized;
+            view.UpdateSpeed(visible ? state : null, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
             if (command == "status" && state.State == "on" && before.State == "on" && state.Id == before.Id &&
                 state.Handshake == before.Handshake && before.Routed == state.Routed &&
                 state.Connected == (connectedIcon == tray.Icon))

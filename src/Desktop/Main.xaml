@@ -40,6 +40,10 @@
       <Setter Property="BorderBrush" Value="#E9E0DF"/>
       <Setter Property="BorderThickness" Value="1"/>
     </Style>
+    <Style x:Key="DetailsCard" TargetType="Border" BasedOn="{StaticResource Card}">
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="Margin" Value="0,8,0,0"/>
+    </Style>
     <Style x:Key="Label" TargetType="TextBlock">
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="FontSize" Value="12"/>
@@ -55,7 +59,7 @@
     </Style>
   </Window.Resources>
   <DockPanel Margin="24,0">
-    <DockPanel DockPanel.Dock="Top" Height="76" LastChildFill="False">
+    <DockPanel Name="Header" DockPanel.Dock="Top" Height="76" LastChildFill="False">
       <Image Name="Emblem" Width="41" Height="41" RenderOptions.BitmapScalingMode="HighQuality"/>
       <TextBlock Text="WG Split" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="11,0"/>
       <Button Name="Settings" DockPanel.Dock="Right" VerticalAlignment="Center" Background="Transparent" Padding="8,8">
@@ -63,7 +67,7 @@
       </Button>
     </DockPanel>
     <ScrollViewer Name="Page" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="0,0,0,15">
+      <StackPanel Margin="0,0,0,10">
         <StackPanel Name="Dashboard">
           <Border CornerRadius="17">
             <Border.Background>
@@ -73,7 +77,7 @@
                 <GradientStop Color="#B4202F" Offset="1"/>
               </LinearGradientBrush>
             </Border.Background>
-            <Grid Height="181">
+            <Grid Name="StatusPanel" Height="181">
               <Viewbox HorizontalAlignment="Right" Width="196" Margin="0,0,9,0" IsHitTestVisible="False">
                 <Canvas Width="196" Height="165">
                   <Canvas Name="Terrain" Width="196" Height="165" ClipToBounds="True"/>
@@ -85,7 +89,7 @@
                   <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="White" Canvas.Left="153" Canvas.Top="119"/>
                 </Canvas>
               </Viewbox>
-              <StackPanel Margin="22,20,20,18">
+              <StackPanel Margin="22,0,20,0" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                   <Ellipse Name="Dot" Fill="#FFBA98" Width="8" Height="8" Margin="0,1,8,0"/>
                   <TextBlock Name="Badge" Text="WIREGUARD   /   IPv4" FontSize="12" FontWeight="SemiBold" Foreground="#FFEDE1"/>
@@ -101,7 +105,7 @@
               </StackPanel>
             </Grid>
           </Border>
-          <DockPanel Margin="4,12,0,0">
+          <DockPanel Name="Summary" Margin="4,12,0,0">
             <Button DockPanel.Dock="Right" Name="DetailsToggle" Padding="10,6" Background="Transparent">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Name="DetailsLabel" Text="Show details"/>
@@ -109,46 +113,52 @@
               </StackPanel>
             </Button>
             <StackPanel Name="SessionTraffic" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
-                        Margin="8,0,10,0" ToolTip="Current VPN session · Received / Sent" Visibility="Collapsed">
-              <TextBlock Text="↓" Foreground="#137653" FontSize="17" FontWeight="SemiBold"/>
-              <TextBlock Name="SessionRx" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,14,0"/>
-              <TextBlock Text="↑" Foreground="#A12131" FontSize="17" FontWeight="SemiBold"/>
-              <TextBlock Name="SessionTx" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                        Margin="6,0,4,0" ToolTip="VPN session totals and average speed over the last 3 seconds" Visibility="Collapsed">
+              <TextBlock Text="↓" Foreground="#137653" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <StackPanel Width="86" Margin="4,0,0,0">
+                <TextBlock Name="SessionRx" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock Name="RateRx" Text="—" FontSize="12" Foreground="#137653"/>
+              </StackPanel>
+              <TextBlock Text="↑" Foreground="#A12131" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <StackPanel Width="86" Margin="4,0,0,0">
+                <TextBlock Name="SessionTx" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock Name="RateTx" Text="—" FontSize="12" Foreground="#A12131"/>
+              </StackPanel>
             </StackPanel>
             <TextBlock Name="CurrentProfile" FontWeight="SemiBold" Foreground="#64565A" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
           <StackPanel Name="Details" Visibility="Collapsed">
-            <Border Style="{StaticResource Card}">
-              <StackPanel>
-                <DockPanel Margin="0,0,0,10">
-                  <Button Name="Remove" DockPanel.Dock="Right" Padding="3,0" Background="Transparent" Foreground="#AC3740" Content="Remove" FontSize="12" Visibility="Collapsed"/>
-                  <TextBlock Text="VPN PROFILE" Style="{StaticResource Label}"/>
-                </DockPanel>
-                <DockPanel LastChildFill="True">
-                  <Button Name="Manual" DockPanel.Dock="Right" Content="Add manually" Padding="10,8" Margin="6,0,0,0"/>
-                  <Button Name="Import" DockPanel.Dock="Right" Content="Import .conf" Padding="10,8" Background="#FBE8E8" Foreground="#911F2C" Margin="10,0,0,0"/>
-                  <Grid>
-                    <ComboBox Name="Profiles" DisplayMemberPath="Name" Padding="8,6" VerticalContentAlignment="Center" AutomationProperties.Name="VPN profile"/>
-                    <TextBlock Name="Empty" Text="No profiles yet" Foreground="#75646B" VerticalAlignment="Center" Margin="10,0" IsHitTestVisible="False"/>
-                  </Grid>
-                </DockPanel>
-              </StackPanel>
+            <Border Style="{StaticResource DetailsCard}">
+              <DockPanel LastChildFill="True">
+                <Button Name="Remove" DockPanel.Dock="Right" Padding="9,7" Margin="6,0,0,0" Foreground="#A12131" Visibility="Collapsed">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="13" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <TextBlock Text="Remove"/>
+                  </StackPanel>
+                </Button>
+                <Button Name="Manual" DockPanel.Dock="Right" Content="Add manually" Padding="9,7" Margin="6,0,0,0"/>
+                <Button Name="Import" DockPanel.Dock="Right" Content="Import .conf" Padding="9,7" Margin="8,0,0,0"/>
+                <Grid>
+                  <ComboBox Name="Profiles" DisplayMemberPath="Name" Padding="7,5" VerticalContentAlignment="Center" AutomationProperties.Name="VPN profile"/>
+                  <TextBlock Name="Empty" Text="No profiles yet" Foreground="#75646B" VerticalAlignment="Center" Margin="10,0" IsHitTestVisible="False"/>
+                </Grid>
+              </DockPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource DetailsCard}">
               <DockPanel>
                 <Button Name="EditRoutes" DockPanel.Dock="Right" Content="Edit routes" VerticalAlignment="Center" Margin="8,0,0,0"/>
                 <StackPanel VerticalAlignment="Center">
                   <TextBlock Text="SPLIT TUNNELING" Style="{StaticResource Label}"/>
-                  <TextBlock Name="PolicySummary" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                  <TextBlock Name="PolicySummary" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,1,0,0"/>
                 </StackPanel>
               </DockPanel>
             </Border>
-            <Border Name="UsageCard" Style="{StaticResource Card}" Visibility="Collapsed">
+            <Border Name="UsageCard" Style="{StaticResource DetailsCard}" Visibility="Collapsed">
               <StackPanel>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                   <Grid.RowDefinitions>
-                    <RowDefinition Height="27"/><RowDefinition Height="26"/><RowDefinition Height="26"/><RowDefinition Height="22"/>
+                    <RowDefinition Height="24"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/>
                   </Grid.RowDefinitions>
                   <TextBlock Text="VPN TRAFFIC" Style="{StaticResource Label}"/>
                   <TextBlock Grid.Column="1" Text="↓ Received" Foreground="#137653" HorizontalAlignment="Right" FontWeight="SemiBold"/>
@@ -166,12 +176,12 @@
                 <TextBlock Name="UsageWarning" Text="Traffic totals could not be saved." Visibility="Collapsed" Foreground="#A12131" FontSize="12"/>
               </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource DetailsCard}">
               <StackPanel>
-                <TextBlock Text="TUNNEL DETAILS" Style="{StaticResource Label}" Margin="0,0,0,7"/>
+                <TextBlock Text="TUNNEL DETAILS" Style="{StaticResource Label}" Margin="0,0,0,4"/>
                 <Grid TextBlock.Foreground="#75646B">
                   <Grid.RowDefinitions>
-                    <RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/>
+                    <RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/>
                   </Grid.RowDefinitions>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition/></Grid.ColumnDefinitions>
                   <TextBlock Text="Endpoint"/><TextBlock Name="Endpoint" Grid.Column="1" Style="{StaticResource Detail}"/>
@@ -181,7 +191,7 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <TextBlock Name="Note" Margin="4,12,4,0" Foreground="#75646B" FontSize="13" TextWrapping="Wrap"/>
+            <TextBlock Name="Note" Margin="4,7,4,0" Foreground="#75646B" FontSize="13" TextWrapping="Wrap"/>
           </StackPanel>
         </StackPanel>
         <StackPanel Name="ManualPage" Visibility="Collapsed">
@@ -272,7 +282,7 @@
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Text="ABOUT THIS BUILD" Style="{StaticResource Label}"/>
-              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.4.0  ·  Windows x64  ·  WireGuardNT"/>
+              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.4.1  ·  Windows x64  ·  WireGuardNT"/>
               <TextBlock Foreground="#75646B" TextWrapping="Wrap" Text="Closing the app leaves the tunnel running until you disconnect or shut down Windows. Launching the app does not automatically connect."/>
               <TextBlock Foreground="#75646B" Margin="0,10,0,0" TextWrapping="Wrap" Text="One IPv4 peer per profile. Domain routing relies on the managed DNS resolver. Encrypted DNS and shared IPs can change the result. No independent kill switch."/>
               <Button Name="Website" Content="Project releases  ↗" HorizontalAlignment="Left" Margin="0,16,0,0"/>

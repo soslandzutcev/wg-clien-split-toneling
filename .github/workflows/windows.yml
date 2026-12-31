@@ -121,7 +121,7 @@ jobs:
 
           Leave **Launch WG Split** checked to start the app after installation. This does not connect the VPN.
 
-          The compact window shows VPN bytes received and sent this session. Choose **Show details** for daily, monthly and all-time totals per profile.
+          The compact window shows session totals and three-second average speeds for both directions. Open **Show details** for a denser layout and **Remove** to delete a profile and its traffic totals. Removing the active profile also disconnects it after confirmation.
 
           Select a tray profile to connect or switch immediately. Select the checked profile to disconnect. Traffic may use the regular network during a switch. Import a file or choose **Add manually** while connected to save another profile without switching.
 

@@ -21,12 +21,22 @@ namespace WGSplit
             return text;
         }
 
-        void SetVolume(string name, long value)
+        readonly SessionSpeed speed = new SessionSpeed();
+
+        public void UpdateSpeed(Status status, double now)
+        {
+            if (status == null || status.State != "on") speed.Clear();
+            else speed.Add(status, now);
+            SetVolume("RateRx", speed.Down, "/s");
+            SetVolume("RateTx", speed.Up, "/s");
+        }
+
+        void SetVolume(string name, long value, string suffix = "")
         {
             var label = Find<TextBlock>(name);
             if (label.Tag is long && (long)label.Tag == value) return;
             label.Tag = value;
-            label.Text = value < 0 ? "—" : FormatBytes(value);
+            label.Text = value < 0 ? "—" : FormatBytes(value) + suffix;
         }
 
         public void PaintTraffic(Profile profile, Status status)
