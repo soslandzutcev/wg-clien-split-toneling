@@ -6,12 +6,12 @@ WG Split is a [WireGuard](https://www.wireguard.com/) VPN client for Windows wit
 
 Manage profiles from the desktop or system tray. Windows selects the outgoing interface before traffic reaches the tunnel. WireGuard for Windows handles the VPN connection.
 
-**Preview for Windows 10 and 11 x64.** Each profile supports one IPv4 peer. One tunnel can run at a time. Choose between the routes in your profile and country rules for direct and VPN traffic. There is no independent kill switch.
+**For Windows 10 and 11 x64.** Each profile supports one IPv4 peer. One tunnel can run at a time. Choose between the routes in your profile and country rules for direct and VPN traffic. There is no independent kill switch.
 
 ## Install
 
 1. Install [WireGuard for Windows](https://www.wireguard.com/install/) in its default location. WG Split also requires .NET Framework 4.8 or later.
-2. Download [WGSplit-x64.msi](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/download/v0.2.0-preview.1/WGSplit-x64.msi) from the [preview release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/tag/v0.2.0-preview.1). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+2. Download [WGSplit-x64.msi](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest/download/WGSplit-x64.msi) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
 3. The MSI is unsigned. Compare the output of `Get-FileHash .\WGSplit-x64.msi` in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run `WGSplit-x64.msi` and approve installation of **WG Split Service**. Open **WG Split** from the Start menu using the Windows account that installed it.
 
