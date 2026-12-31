@@ -15,10 +15,9 @@ namespace WGSplit
             Assert(initial.State == "off", "Expected WireGuard to be installed and idle.");
             Console.WriteLine("Installed broker answered the status query.");
 
-            string clientKey = Key(), peerKey = Key();
-            string peerPublic = TestTool("wg.exe", "pubkey", peerKey);
-            string config = "[Interface]\nAddress = 192.0.2.2/32\nPrivateKey = " + clientKey +
-                "\n[Peer]\nPublicKey = " + peerPublic + "\nEndpoint = 127.0.0.1:51828\nAllowedIPs = 192.0.2.1/32\n";
+            string placeholder = Key();
+            string config = "[Interface]\nAddress = 192.0.2.2/32\nPrivateKey = " + Key() +
+                "\n[Peer]\nPublicKey = " + placeholder + "\nEndpoint = 127.0.0.1:51828\nAllowedIPs = 192.0.2.1/32\n";
             string id = Guid.NewGuid().ToString("N");
             var request = new Request { Command = "connect", Id = id, Config = config };
             var active = Protocol.Send(request);
@@ -28,7 +27,7 @@ namespace WGSplit
                 .Any(n => n.Name == Tunnel.Name && n.GetIPProperties().UnicastAddresses
                 .Any(a => a.Address.ToString() == "192.0.2.2")), 10000), "Missing WireGuardNT address");
             Console.WriteLine("WireGuardNT adapter and IPv4 address verified.");
-            CheckHandshake(clientKey, peerKey, peerPublic);
+            CheckHandshake(placeholder);
             var stale = Protocol.Send(new Request { Command = "disconnect", ExpectedId = "stale" });
             Assert(stale.Active && stale.Error.Length > 0, "Stale request accepted.");
             request.Command = "switch";

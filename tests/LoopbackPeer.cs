@@ -11,21 +11,14 @@ namespace WGSplit
         const string PeerName = "WGSplitTestPeer";
         static readonly string Tools = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard");
 
-        static string TestTool(string executable, string arguments, string input = null)
+        static string TestTool(string executable, string arguments)
         {
             var start = new ProcessStartInfo(Path.Combine(Tools, executable), arguments) {
                 UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardInput = input != null, RedirectStandardOutput = true
+                RedirectStandardOutput = true
             };
             using (var tool = Process.Start(start))
             {
-                if (input != null)
-                {
-                    byte[] bytes = System.Text.Encoding.ASCII.GetBytes(input);
-                    tool.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
-                    tool.StandardInput.BaseStream.Close();
-                    Array.Clear(bytes, 0, bytes.Length);
-                }
                 if (!tool.WaitForExit(15000))
                 {
                     tool.Kill();
@@ -37,12 +30,12 @@ namespace WGSplit
             }
         }
 
-        static void CheckHandshake(string clientKey, string peerKey, string peerPublic)
+        static void CheckHandshake(string placeholder)
         {
-            string clientPublic = TestTool("wg.exe", "pubkey", clientKey);
+            string clientPublic = TestTool("wg.exe", "show " + Tunnel.Name + " public-key");
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, PeerName + ".conf");
             // Ephemeral credentials on a disposable runner. Both UDP sockets are on the same host.
-            string peer = "[Interface]\nAddress = 198.51.100.1/32\nListenPort = 51828\nPrivateKey = " + peerKey +
+            string peer = "[Interface]\nAddress = 198.51.100.1/32\nListenPort = 51828\nPrivateKey = " + Key() +
                 "\n[Peer]\nPublicKey = " + clientPublic + "\nAllowedIPs = 192.0.2.2/32\n";
             bool added = false;
             File.WriteAllText(path, peer, Profile.Utf8);
@@ -52,7 +45,9 @@ namespace WGSplit
                 added = true;
                 using (var service = new ServiceController("WireGuardTunnel$" + PeerName))
                     service.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(15));
-                TestTool("wg.exe", "set " + Tunnel.Name + " peer " + peerPublic + " persistent-keepalive 2");
+                string peerPublic = TestTool("wg.exe", "show " + PeerName + " public-key");
+                TestTool("wg.exe", "set " + Tunnel.Name + " peer " + placeholder + " remove peer " +
+                    peerPublic + " endpoint 127.0.0.1:51828 allowed-ips 192.0.2.1/32 persistent-keepalive 2");
                 DateTime until = DateTime.UtcNow.AddSeconds(25);
                 Status status;
                 do
