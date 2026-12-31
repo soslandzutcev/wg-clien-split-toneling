@@ -24,7 +24,7 @@ namespace WGSplit
 
         void SaveProfile(Profile p)
         {
-            if (state.Active || pending != null) throw new InvalidDataException("Disconnect before adding a profile.");
+            if (pending != null) throw new InvalidDataException("Wait for the current operation to finish.");
             if (profiles.Any(item => item.Config == p.Config))
                 throw new InvalidDataException("This configuration is already saved.");
             string original = p.Name;
@@ -32,9 +32,9 @@ namespace WGSplit
             while (profiles.Any(item => item.Name == p.Name)) p.Name = original + " (" + (suffix++) + ")";
             vault.Save(p);
             profiles.Add(p);
-            view.List.SelectedItem = p;
-            view.Expand(true);
+            view.ProfileAdded(p, state);
             Update();
+            if (state.Active) Alert("Saved " + p.Name + ". Your current tunnel is unchanged. Select the new profile in the tray to switch.");
         }
 
         void OpenManual()

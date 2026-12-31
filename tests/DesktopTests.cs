@@ -79,7 +79,13 @@ namespace WGSplit
             view.Navigate(false);
             view.Paint(profile, new Status { State = "on" }, null);
             Assert(view.Find<TextBlock>("Headline").Text == "Tunnel active", "Unverified peer");
-            Assert(!view.List.IsEnabled && !view.Import.IsEnabled, "Session locked");
+            Assert(!view.List.IsEnabled && view.Import.IsEnabled && view.Find<Button>("Manual").IsEnabled &&
+                view.Find<Button>("SaveProfile").IsEnabled, "Connected profile stays locked while adding profiles");
+            view.List.Items.Add(manual);
+            view.ProfileAdded(manual, new Status { State = "on" });
+            Assert(view.List.SelectedItem == profile, "Keep active profile on import");
+            view.Paint(profile, new Status { State = "on" }, "Switching");
+            Assert(!view.Import.IsEnabled && !view.Find<Button>("SaveProfile").IsEnabled, "Wait for switch before saving");
             var now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
             view.Paint(profile, new Status { State = "on", Handshake = now, Routed = true }, null);
             Assert(view.Find<TextBlock>("Headline").Text == "Connected", "Recent handshake");

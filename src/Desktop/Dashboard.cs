@@ -72,6 +72,12 @@ namespace WGSplit
             }
         }
 
+        public void ProfileAdded(Profile profile, Status state)
+        {
+            if (!state.Active) List.SelectedItem = profile;
+            Expand(true);
+        }
+
         public void ShowManual()
         {
             if (Find<StackPanel>("ManualPage").Visibility == Visibility.Visible) return;
@@ -157,7 +163,7 @@ namespace WGSplit
             Find<TextBlock>("Empty").Visibility = p == null ? Visibility.Visible : Visibility.Collapsed;
             Find<TextBlock>("Empty").Text = active ? "Active profile unavailable" : "No profiles yet";
             List.IsEnabled = !busy && !active && List.Items.Count > 0;
-            Import.IsEnabled = !busy && !active;
+            Import.IsEnabled = !busy;
             Find<Button>("Manual").IsEnabled = Import.IsEnabled;
             Find<Button>("SaveProfile").IsEnabled = Import.IsEnabled;
             Remove.Visibility = p != null && !active ? Visibility.Visible : Visibility.Collapsed;

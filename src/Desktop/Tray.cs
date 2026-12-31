@@ -9,11 +9,21 @@ namespace WGSplit
     internal sealed partial class App
     {
         readonly Forms.NotifyIcon tray = new Forms.NotifyIcon();
-        readonly Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
+        readonly Forms.ContextMenuStrip menu = CreateMenu();
+
+        internal static Forms.ContextMenuStrip CreateMenu()
+        {
+            var result = new Forms.ContextMenuStrip();
+            var system = System.Drawing.SystemFonts.MenuFont;
+            var font = new System.Drawing.Font(system.FontFamily, Math.Max(11.5f, system.SizeInPoints + 2));
+            result.Font = font;
+            result.Disposed += delegate { font.Dispose(); };
+            return result;
+        }
 
         internal static void FillMenu(Forms.ContextMenuStrip menu, IEnumerable<Profile> profiles,
             Status state, string headline, Profile selected, bool busy, Action<Profile> choose,
-            Action toggle, Action manage, Action import, Action manual, Action settings, Action quit)
+            Action manage, Action import, Action manual, Action settings, Action quit)
         {
             while (menu.Items.Count > 0) menu.Items[0].Dispose();
             menu.Items.Add("Status: " + headline).Enabled = false;
@@ -23,46 +33,54 @@ namespace WGSplit
                 menu.Items.Add("Addresses: " + selected.Addresses).Enabled = false;
             menu.Items.Add(new Forms.ToolStripSeparator());
             bool canSwitch = !busy && (state.State == "off" || state.Active);
+            bool hasProfiles = false, hasActive = false;
             foreach (var profile in profiles)
             {
+                hasProfiles = true;
                 var item = new Forms.ToolStripMenuItem(profile.Name.Replace("&", "&&")) {
                     Checked = state.Active && profile.Id.ToString("N") == state.Id,
                     Enabled = canSwitch,
                     ToolTipText = profile.Endpoint
                 };
+                hasActive |= item.Checked;
                 item.Click += delegate { choose(profile); };
                 menu.Items.Add(item);
             }
-            if (state.Active || selected != null || state.State == "missing")
+            if (state.Active && !hasActive)
             {
-                string text = state.State == "missing" ? "Get WG Split" : state.Active ? "Disconnect" : "Connect";
-                menu.Items.Add(text, null, delegate { toggle(); }).Enabled = canSwitch || state.State == "missing";
-                menu.Items.Add(new Forms.ToolStripSeparator());
+                // A deleted or unreadable local profile must still be disconnectable.
+                var orphan = new Forms.ToolStripMenuItem("Active tunnel") { Checked = true, Enabled = !busy };
+                orphan.Click += delegate { choose(null); };
+                menu.Items.Add(orphan);
             }
+            if (hasProfiles || state.Active) menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Manage tunnels…", null, delegate { manage(); });
-            menu.Items.Add("Import tunnel from file…", null, delegate { import(); }).Enabled = !busy && !state.Active;
-            menu.Items.Add("Add manually…", null, delegate { manual(); }).Enabled = !busy && !state.Active;
+            menu.Items.Add("Import tunnel from file…", null, delegate { import(); }).Enabled = !busy;
+            menu.Items.Add("Add manually…", null, delegate { manual(); }).Enabled = !busy;
             menu.Items.Add("Settings", null, delegate { settings(); });
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit app", null, delegate { quit(); });
+            int gap = Math.Max(5, menu.Font.Height / 4);
+            foreach (Forms.ToolStripItem entry in menu.Items)
+                if (entry is Forms.ToolStripMenuItem) entry.Padding = new Forms.Padding(gap, gap, gap * 2, gap);
+        }
+
+        internal static string ProfileCommand(Status current, Profile target)
+        {
+            string command = null;
+            if (current.Active)
+                command = target == null || current.Id == target.Id.ToString("N") ? "disconnect" : "switch";
+            else if (current.State == "off" && target != null) command = "connect";
+            return command;
         }
 
         void Choose(Profile target)
         {
             if (pending != null) return;
-            if (state.Active)
-            {
-                if (state.Id == target.Id.ToString("N")) Refresh("disconnect");
-                else if (MessageBox.Show("Disconnect the current tunnel and connect to " + target.Name +
-                    "? Traffic may use the regular network during the switch.", "Switch VPN profile",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
-                    Refresh("switch", target);
-            }
-            else if (state.State == "off")
-            {
-                view.List.SelectedItem = target;
-                Refresh("connect", target);
-            }
+            string command = ProfileCommand(state, target);
+            if (command == null) return;
+            if (command == "connect") view.List.SelectedItem = target;
+            Refresh(command, target);
         }
 
         System.Drawing.Icon idleIcon, connectedIcon;
@@ -87,7 +105,7 @@ namespace WGSplit
         {
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
                 FillMenu(menu, profiles, state, view.Find<TextBlock>("Headline").Text, Selected, pending != null,
-                    Choose, Toggle, delegate { Show(); view.Navigate(false); view.Expand(true); },
+                    Choose, delegate { Show(); view.Navigate(false); view.Expand(true); },
                     delegate { Show(); view.Navigate(false); Import(); },
                     OpenManual, delegate { Show(); view.Navigate(true); }, Quit);
                 e.Cancel = false;
@@ -123,6 +141,7 @@ namespace WGSplit
             quitting = true;
             timer.Stop();
             tray.Dispose();
+            menu.Dispose();
             idleIcon.Dispose();
             connectedIcon.Dispose();
             Application.Current.Shutdown();

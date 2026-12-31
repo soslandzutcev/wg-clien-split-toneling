@@ -61,15 +61,21 @@ jobs:
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
           tr -d '\r' < WGSplit-x64.msi.sha256 | sha256sum --check -
+          installer="WGSplit-${TAG}-x64.msi"
+          mv WGSplit-x64.msi "$installer"
+          sha256sum "$installer" > "$installer.sha256"
           flags=()
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           cat > notes.md <<'NOTES'
-          Download **WGSplit-x64.msi** for Windows 10 or 11 x64. WireGuardNT is included. No separate WireGuard installation is required. The MSI is unsigned.
+          Download **INSTALLER_NAME** for Windows 10 or 11 x64. WireGuardNT is included. No separate WireGuard installation is required. The MSI is unsigned.
 
-          Import a file or choose **Add manually** to enter an IPv4 client profile with one peer and use the system tray to connect, switch or disconnect. Open **Edit routes** to search 250 countries and territories by name or code, set a default path and assign Direct or VPN exceptions. Use **Show details** to expand the compact dashboard. Full IPv4 and country sessions block external IPv6. A green check on the tray icon indicates a recent handshake. WG Split has no independent kill switch.
+          Select a tray profile to connect or switch immediately. Select the checked profile to disconnect. Traffic may use the regular network during a switch. Import a file or choose **Add manually** while connected to save another profile without switching.
 
-          To verify the download, compare the SHA-256 file with the output of `Get-FileHash .\WGSplit-x64.msi` in PowerShell.
+          Open **Edit routes** to search 250 countries and territories by name or code, set a default path and assign Direct or VPN exceptions. Use **Show details** to expand the compact dashboard. Full IPv4 and country sessions block external IPv6. A green check on the tray icon indicates a recent handshake. WG Split has no independent kill switch.
+
+          To verify the download, compare the SHA-256 file with the output of `Get-FileHash .\INSTALLER_NAME` in PowerShell.
           NOTES
+          sed -i "s/INSTALLER_NAME/$installer/g" notes.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "WG Split $TAG" --notes-file notes.md "${flags[@]}" \
-            WGSplit-x64.msi WGSplit-x64.msi.sha256
+            "$installer" "$installer.sha256"

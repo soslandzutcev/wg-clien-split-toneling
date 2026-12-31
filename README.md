@@ -11,9 +11,9 @@ Manage profiles from the desktop or system tray. Windows selects the outgoing in
 ## Install
 
 1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
-2. Download [WGSplit-x64.msi](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest/download/WGSplit-x64.msi) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
-3. The MSI is unsigned. Compare the output of `Get-FileHash .\WGSplit-x64.msi` in PowerShell with the SHA-256 checksum attached to the same release.
-4. Run `WGSplit-x64.msi` and approve installation of **WG Split Service**. Open **WG Split** from the Start menu using the Windows account that installed it.
+2. Download the versioned Windows installer (for example, `WGSplit-v0.3.1-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+3. The MSI is unsigned. Compare the output of `Get-FileHash .\WGSplit-v0.3.1-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
+4. Run the downloaded MSI and approve installation of **WG Split Service**. Open **WG Split** from the Start menu using the Windows account that installed it.
 
 ## Connect a profile
 
@@ -37,9 +37,9 @@ Review the endpoint, local address, allowed IPs and DNS servers before choosing 
 Left-click the tray icon to open the window. Right-click for the current status, tunnel address and saved profiles.
 
 - Select a profile to connect. Select the checked profile again to disconnect.
-- Select a different profile and confirm the switch. Traffic may use the regular network between sessions.
-- Use **Manage tunnels…** to review profiles and **Import tunnel from file…** or **Add manually…** to add one while disconnected.
-- **Quit app** closes the desktop process. The service keeps an active tunnel running. Choose **Disconnect** first to stop the VPN.
+- Select a different profile to switch immediately. Traffic may use the regular network between sessions.
+- Use **Manage tunnels…** to review profiles and **Import tunnel from file…** or **Add manually…** to add one even while connected. Saving a profile keeps your current tunnel active.
+- **Quit app** closes the desktop process. The service keeps an active tunnel running. Select the checked profile first to stop the VPN.
 
 **Settings** controls launch at sign-in, starting or minimizing to the tray, closing behavior and notifications. Starting the app does not automatically connect a tunnel.
 
@@ -91,7 +91,7 @@ The script compiles the desktop client, service and shared library, runs local t
 
 ### Publishing builds
 
-The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64**. Only a version tag triggers publication to GitHub Releases after the Windows checks pass. Use a tag such as `v0.2.0-preview.1` for a pre-release or `v0.2.0` for a stable release. The release job verifies the checksum and publishes the tested files without rebuilding them.
+The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64**. Only a version tag triggers publication to GitHub Releases after the Windows checks pass. Use a tag such as `v0.2.0-preview.1` for a pre-release or `v0.2.0` for a stable release. The release job verifies the checksum and publishes the tested installer as `WGSplit-<tag>-x64.msi` alongside a matching `.msi.sha256` file without rebuilding it.
 
 ## Project layout
 
