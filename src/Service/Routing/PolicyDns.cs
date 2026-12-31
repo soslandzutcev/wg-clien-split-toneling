@@ -77,7 +77,7 @@ namespace WGSplit
             throw new InvalidDataException();
         }
 
-        internal static void Classify(byte[] query, byte[] reply, Action<IPAddress, int, bool> apply)
+        internal static void Classify(byte[] query, byte[] reply, Func<string, bool> direct, Action<IPAddress, int, bool> apply)
         {
             if (query.Length < 17 || reply.Length < 17 || U16(query, 0) != U16(reply, 0) ||
                 U16(query, 4) != 1 || U16(reply, 4) != 1 || (reply[2] & 128) == 0) throw new InvalidDataException();
@@ -117,7 +117,7 @@ namespace WGSplit
                 }
                 r += size;
             }
-            foreach (var ip in addresses) apply(ip, ttl, RoutingPolicy.DirectHost(host));
+            foreach (var ip in addresses) apply(ip, ttl, direct(host));
         }
 
         static byte[] Read(NetworkStream stream)
@@ -181,7 +181,7 @@ namespace WGSplit
                 try
                 {
                     var reply = Forward(data, server, useTcp);
-                    Classify(data, reply, routes.BeforeAnswer);
+                    Classify(data, reply, policy.Rules.HostIsDirect, routes.BeforeAnswer);
                     return reply;
                 }
                 catch (Exception) { if (closed || !routes.DnsThroughTunnel()) break; }

@@ -4,12 +4,12 @@
 
 WG Split is a Windows traffic manager. Windows selects the outgoing interface before traffic reaches [WireGuard](https://www.wireguard.com/). Manage saved profiles from the desktop or system tray. WireGuard for Windows handles the VPN path.
 
-**Preview for Windows 10 and 11 x64.** Each profile supports one IPv4 peer. One tunnel can run at a time. Choose between the routes in your profile and a policy that sends Russian destinations directly. There is no independent kill switch.
+**Preview for Windows 10 and 11 x64.** Each profile supports one IPv4 peer. One tunnel can run at a time. Choose between the routes in your profile and country rules for direct and VPN traffic. There is no independent kill switch.
 
 ## Install
 
 1. Install [WireGuard for Windows](https://www.wireguard.com/install/) in its default location. WG Split also requires .NET Framework 4.8 or later.
-2. Download [WGSplit-x64.msi](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/download/v0.1.0-preview.1/WGSplit-x64.msi) from the [preview release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/tag/v0.1.0-preview.1). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+2. Download [WGSplit-x64.msi](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/download/v0.2.0-preview.1/WGSplit-x64.msi) from the [preview release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/tag/v0.2.0-preview.1). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
 3. The MSI is unsigned. Compare the output of `Get-FileHash .\WGSplit-x64.msi` in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run `WGSplit-x64.msi` and approve installation of **WG Split Service**. Open **WG Split** from the Start menu using the Windows account that installed it.
 
@@ -52,23 +52,17 @@ Use IPv4 CIDR notation for addresses and routes, IPv4 literals for DNS, and a ho
 
 See [WireGuard for Windows routing and firewall behavior](https://git.zx2c4.com/wireguard-windows/tree/docs/netquirk.md) for the default profile mode.
 
-### Route Russian destinations directly
+### Split tunneling by country
 
-1. Select a disconnected profile with `AllowedIPs = 0.0.0.0/0` and explicit IPv4 DNS servers.
-2. Download the [server-country IPv4 CIDR CSV](https://github.com/sapics/ip-location-db/releases/download/latest/server-country-ipv4-cidr.csv) from [sapics/ip-location-db](https://github.com/sapics/ip-location-db). Use a trusted source because the file determines which networks bypass the VPN.
-3. Choose **Settings → Load RU routes…** and select the CSV. Review the prefix count and confirm. The app saves the RU list locally with this profile. Repeat to refresh it.
-4. Choose **Connect**. To restore the original routes, disconnect and select **Settings → Use profile routes**.
+1. Disconnect and select a profile with `AllowedIPs = 0.0.0.0/0` and explicit IPv4 DNS servers.
+2. Open **Edit routes**. Choose **VPN** or **Direct** as the default for other destinations.
+3. Search for a country by English or Russian name, or by its two-letter code. The search also filters your existing rules. Press the down arrow to open the filtered list or Escape to clear your search.
+4. Choose **Direct** or **VPN**, click **Add** and repeat for other countries. Edit a route inline or remove it with **×**.
+5. Click **Save rules** and connect. **Use profile routes** removes the country policy for this profile.
 
-| Destination | Path under the RU policy |
-| --- | --- |
-| IPv4 prefix listed as RU | Direct via the original Wi-Fi or Ethernet gateway |
-| Public IPv4 returned for a `.ru` name by the managed resolver | Temporary direct route installed before the DNS reply |
-| Other IPv4 | WireGuard, subject to more specific Windows routes |
-| External IPv6 unicast | Blocked by an outbound Windows Firewall rule during the session |
+For example, set the default to **VPN** and Russia to **Direct** to route Russian addresses directly. For a VPN only for Iceland, set the default to **Direct** and Iceland to **VPN**. The rule editor uses the bundled [server-country IPv4 database](https://github.com/sapics/ip-location-db/tree/3d58ec6a6d9ce765dc7bb017f8e5d655232f4c3a/server-country) under [PDDL](https://opendatacommons.org/licenses/pddl/1-0/). Existing RU profiles keep their original list until you save new rules. The editor allows up to 150,000 exception prefixes.
 
-The service stages direct routes and IPv6 protection before starting WireGuard. The tunnel receives two IPv4 half-default routes so Windows can prefer more specific routes. This changes the firewall behavior associated with a WireGuard `/0` route. In particular, traffic can use the regular network during a switch or after a tunnel failure.
-
-This mode needs an active Windows Firewall, a physical default gateway and free TCP and UDP port 53 on loopback. The resolver forwards requests to the profile DNS servers through WireGuard. Country data is approximate. Domain rules depend on queries reaching the local resolver. Cached answers, encrypted DNS, applications with their own resolver and shared addresses can affect which connections go direct. Direct routes apply to the entire computer. There is no application-specific routing.
+Windows applies routes to all processes. Explicit country IP rules take priority over country domain suffixes observed by the managed DNS resolver. DNS servers stay on the VPN. External IPv6 unicast is blocked during a country session. This requires Windows Firewall, a Wi-Fi or Ethernet gateway and free TCP and UDP port 53 on loopback. DNS caches, encrypted DNS, shared IPs, existing routes and inaccurate country data can affect the path. There is no independent kill switch during startup, switching or a failure.
 
 ### Local data and removal
 
@@ -84,13 +78,13 @@ Run Windows PowerShell 5.1 from the repository root on x64 Windows with .NET Fra
 .\build.ps1
 ```
 
-The script compiles the desktop client, service and shared library, runs local tests and creates `dist\WGSplit-x64.msi`. It downloads WiX 3.14.1 on the first packaging run and checks the archive's SHA-256 digest. Use `.\build.ps1 -SkipInstaller` to compile and run local tests without downloading WiX. Local tests use generated profiles and leave the network unchanged.
+The script compiles the desktop client, service and shared library, runs local tests and creates `dist\WGSplit-x64.msi`. It downloads and verifies a pinned country dataset for offline use. It also downloads WiX 3.14.1 on the first packaging run and checks the archive's SHA-256 digest. Use `.\build.ps1 -SkipInstaller` to compile and run local tests without downloading WiX. Local tests use generated profiles and leave the network unchanged.
 
 [GitHub Actions](.github/workflows/windows.yml) runs on pushes to `main`, version tags, pull requests and manual dispatch. The installation tests use a disposable Windows runner, the official WireGuard package, two local peers and test routes. They exercise tray startup, service communication, tunnel creation, a WireGuard handshake, profile switching, route staging, disconnection and uninstall. A remote peer, internet routing and leak prevention require separate network tests.
 
 ### Publishing builds
 
-The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64**. Only a version tag triggers publication to GitHub Releases after the Windows checks pass. Use a tag such as `v0.1.0-preview.1` for a pre-release or `v0.1.0` for a stable release. The release job verifies the checksum and publishes the tested files without rebuilding them.
+The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64**. Only a version tag triggers publication to GitHub Releases after the Windows checks pass. Use a tag such as `v0.2.0-preview.1` for a pre-release or `v0.2.0` for a stable release. The release job verifies the checksum and publishes the tested files without rebuilding them.
 
 ## Project layout
 

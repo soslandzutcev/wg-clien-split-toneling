@@ -52,11 +52,15 @@ namespace WGSplit
             public Row First;
         }
 
+        [DllImport("iphlpapi.dll")] static extern uint ConvertInterfaceIndexToLuid(uint index, out ulong luid);
+
         const uint Metric = 347;
         static readonly string Journal = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "direct-routes.bin");
         readonly Dictionary<uint, DateTime> hosts = new Dictionary<uint, DateTime>();
         readonly RoutingPolicy policy;
         readonly Row gateway;
+        ulong targetLuid;
+        uint targetHop;
         readonly object changes = new object();
         Timer expiry;
         bool closed;
@@ -102,7 +106,7 @@ namespace WGSplit
         }
 
         uint tunnelIndex;
-        public bool DnsThroughTunnel()
+        bool FindTunnel()
         {
             if (tunnelIndex == 0)
             {
@@ -111,6 +115,12 @@ namespace WGSplit
                 if (nic == null) return false;
                 tunnelIndex = (uint)nic.GetIPProperties().GetIPv4Properties().Index;
             }
+            return true;
+        }
+
+        public bool DnsThroughTunnel()
+        {
+            if (!FindTunnel()) return false;
             foreach (var ip in policy.Resolvers)
             {
                 uint index;
@@ -129,26 +139,43 @@ namespace WGSplit
 
         public void Stage()
         {
+            targetLuid = gateway.Luid;
+            targetHop = gateway.Next.Address;
+            var dnsAddresses = new HashSet<uint>(policy.Resolvers.Select(ip => BitConverter.ToUInt32(ip.GetAddressBytes(), 0)));
+            if (policy.Rules.DefaultDirect)
+            {
+                if (!SpinWait.SpinUntil(FindTunnel, 10000) || ConvertInterfaceIndexToLuid(tunnelIndex, out targetLuid) != 0)
+                    throw new IOException("Unable to find WireGuard interface.");
+                targetHop = 0;
+            }
             using (var file = new FileStream(Journal, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             using (var writer = new BinaryWriter(file))
             {
-                writer.Write(gateway.Luid);
-                writer.Write(gateway.Next.Address);
-                foreach (var prefix in policy.Direct)
+                writer.Write(targetLuid);
+                writer.Write(targetHop);
+                if (policy.Rules.DefaultDirect)
+                    foreach (uint address in dnsAddresses) Install(writer, address, 32);
+                foreach (var prefix in policy.Exceptions)
                 {
                     uint addr = unchecked((uint)IPAddress.HostToNetworkOrder((int)prefix.Network));
-                    var row = Make(gateway.Luid, gateway.Next.Address, addr, prefix.Length);
-                    uint error = CreateIpForwardEntry2(ref row);
-                    if (error == 5010) continue; // An existing route belongs to its original owner.
-                    if (error != 0) throw new IOException("Could not stage an IPv4 route.");
-                    writer.Write(addr);
-                    writer.Write(prefix.Length);
+                    if (prefix.Length == 32 && dnsAddresses.Contains(addr)) continue;
+                    Install(writer, addr, prefix.Length);
                     if (file.Position % 320 < 5) writer.Flush();
                 }
                 writer.Flush();
                 file.Flush(true);
             }
             expiry = new Timer(Expire, null, 1000, 1000);
+        }
+
+        void Install(BinaryWriter writer, uint address, byte length)
+        {
+            var row = Make(targetLuid, targetHop, address, length);
+            uint error = CreateIpForwardEntry2(ref row);
+            if (error == 5010) return;
+            if (error != 0) throw new IOException("Could not stage an IPv4 route.");
+            writer.Write(address);
+            writer.Write(length);
         }
 
         static bool Remove(Row row)
@@ -208,19 +235,18 @@ namespace WGSplit
                     }
                 }
             }
-            if (failed) throw new IOException("Direct route cleanup incomplete.");
+            if (failed) throw new IOException("Route cleanup incomplete.");
             File.Delete(Journal);
         }
 
         public void BeforeAnswer(IPAddress ip, int seconds, bool direct)
         {
-            if (policy.IsDirect(ip) || !RoutingPolicy.Public(ip) || policy.Resolvers.Contains(ip)) return;
+            if (policy.HasExplicitRoute(ip) || !RoutingPolicy.Public(ip) || policy.Resolvers.Contains(ip)) return;
             uint address = BitConverter.ToUInt32(ip.GetAddressBytes(), 0);
             lock (changes)
             {
                 if (closed) throw new IOException();
-                // For shared addresses the VPN path takes priority over an ambiguous exception.
-                if (!direct)
+                if (direct == policy.Rules.DefaultDirect)
                 {
                     if (hosts.ContainsKey(address)) Drop(address);
                     return;
@@ -228,7 +254,7 @@ namespace WGSplit
                 if (!hosts.ContainsKey(address))
                 {
                     if (hosts.Count >= 2048) throw new IOException();
-                    var row = Make(gateway.Luid, gateway.Next.Address, address, 32);
+                    var row = Make(targetLuid, targetHop, address, 32);
                     row.Valid = row.Preferred = 3600;
                     row.Immortal = 0;
                     if (CreateIpForwardEntry2(ref row) != 0) throw new IOException();
@@ -239,7 +265,7 @@ namespace WGSplit
 
         void Drop(uint ip)
         {
-            if (Remove(Make(gateway.Luid, gateway.Next.Address, ip, 32))) hosts.Remove(ip);
+            if (Remove(Make(targetLuid, targetHop, ip, 32))) hosts.Remove(ip);
         }
 
         void Expire(object unused)

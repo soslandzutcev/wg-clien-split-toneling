@@ -66,7 +66,7 @@ jobs:
           cat > notes.md <<'NOTES'
           Download **WGSplit-x64.msi** for Windows 10 or 11 x64. Install [WireGuard for Windows](https://www.wireguard.com/install/) first. The MSI is unsigned.
 
-          Import an IPv4 client profile with one peer and use the system tray to connect, switch or disconnect. Use profile routes or load RU prefixes in Settings to route Russian IPv4 networks and .ru domains directly. The RU policy blocks external IPv6 during the session. WG Split has no independent kill switch.
+          Import an IPv4 client profile with one peer and use the system tray to connect, switch or disconnect. Open **Edit routes** to search 250 countries and territories by name or code, set a default path and assign Direct or VPN exceptions. Country sessions block external IPv6. This preview also introduces a matching installer and tray icon with a green check for a recent handshake. WG Split has no independent kill switch.
 
           To verify the download, compare the SHA-256 file with the output of `Get-FileHash .\WGSplit-x64.msi` in PowerShell.
           NOTES

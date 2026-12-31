@@ -9,11 +9,14 @@ try {
         if ($LASTEXITCODE) { throw 'Compilation failed.' }
     }
     New-Item -ItemType Directory -Force -Path build,dist | Out-Null
-    & ./tools/Icon.ps1 (Join-Path $PSScriptRoot 'build\WGSplit.ico')
+    & ./tools/Icon.ps1
     $desktop = @('/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
         "/lib:$framework\WPF",'/r:PresentationCore.dll','/r:PresentationFramework.dll','/r:WindowsBase.dll',
-        '/resource:src\Desktop\Main.xaml,Main.xaml')
-    Invoke-Compiler /target:library /out:build\WGSplit.Core.dll src\Core\*.cs
+        '/resource:src\Desktop\CountrySearch.ru.txt,CountrySearch.ru.txt',
+        '/resource:src\Desktop\Main.xaml,Main.xaml','/resource:build\Emblem.png,Emblem.png',
+        '/resource:build\WGSplit.ico,WGSplit.ico','/resource:build\Connected.ico,Connected.ico')
+    & ./tools/Countries.ps1
+    Invoke-Compiler /target:library '/resource:build\countries.bin,countries.bin' /out:build\WGSplit.Core.dll src\Core\*.cs
     Invoke-Compiler /target:exe /r:build\WGSplit.Core.dll /out:build\WGSplitBroker.exe /r:System.ServiceProcess.dll /r:Microsoft.CSharp.dll src\Service\*.cs src\Service\Routing\*.cs
     Invoke-Compiler /target:winexe /r:build\WGSplit.Core.dll /out:build\WGSplit.exe /win32icon:build\WGSplit.ico /win32manifest:src\Desktop\app.manifest @desktop src\Desktop\*.cs
     if (!$SkipTests) {

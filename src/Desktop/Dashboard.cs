@@ -15,6 +15,7 @@ namespace WGSplit
         public readonly ComboBox List;
         public readonly Button Power, Import, Remove;
         public bool InSettings;
+        public readonly CountryEditor Editor;
 
         public T Find<T>(string name) where T : class
         {
@@ -30,23 +31,41 @@ namespace WGSplit
             Power = Find<Button>("Toggle");
             Import = Find<Button>("Import");
             Remove = Find<Button>("Remove");
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Emblem.png"))
+            {
+                var image = System.Windows.Media.Imaging.BitmapFrame.Create(stream,
+                    System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                Window.Icon = image;
+                Find<Image>("Emblem").Source = image;
+            }
+            Editor = new CountryEditor(this);
             Find<Button>("Settings").Click += delegate { Navigate(!InSettings); };
+            Find<Button>("EditRoutes").Click += delegate { Editor.Open((Profile)List.SelectedItem); };
+            Find<Button>("SettingsRoutes").Click += delegate { Editor.Open((Profile)List.SelectedItem); };
             var canvas = Find<Canvas>("Terrain");
-            var stroke = new SolidColorBrush(Color.FromArgb(95, 78, 195, 188));
-            for (int i = 0; i < 21; i++)
+            var stroke = new SolidColorBrush(Color.FromArgb(84, 255, 156, 142));
+            for (int i = 0; i < 16; i++)
             {
                 var curve = new System.Windows.Shapes.Path {
-                    Data = Geometry.Parse("M 190,198 C 375,175 220,58 369,70 S 472,32 490,-55"),
+                    Data = Geometry.Parse("M 15,83 H 58 C 102,83 91,38 135,38 H 180 M 58,83 C 102,83 91,128 135,128 H 180"),
                     Stroke = stroke, StrokeThickness = 1.1,
-                    RenderTransform = new TranslateTransform(i * 5, 47 - i * 6)
+                    RenderTransform = new TranslateTransform(0, 37.5 - i * 5)
                 };
                 canvas.Children.Add(curve);
             }
         }
 
+        public void ShowEditor()
+        {
+            Navigate(true);
+            Find<StackPanel>("Preferences").Visibility = Visibility.Collapsed;
+            Find<StackPanel>("Editor").Visibility = Visibility.Visible;
+        }
+
         public void Navigate(bool settings)
         {
             InSettings = settings;
+            Find<StackPanel>("Editor").Visibility = Visibility.Collapsed;
             Find<StackPanel>("Dashboard").Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
             Find<StackPanel>("Preferences").Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
             Find<TextBlock>("NavLabel").Text = settings ? "Back" : "Settings";
@@ -64,11 +83,13 @@ namespace WGSplit
                 p.Full ? "Full IPv4 tunnel  ·  Routes are defined by the profile." :
                 "Split routes  ·  Other traffic, including IPv6, may go outside the VPN.";
             bool routed = active ? state.Routed : p != null && p.Direct != null;
-            if (routed) note = "Direct: RU IPv4 + .ru   ·   VPN: other IPv4   ·   Block: IPv6";
-            Find<TextBlock>("PolicySummary").Text = p == null ? "Select a profile first" :
-                p.Name + "  ·  " + (routed ? RoutingPolicy.Label : "Profile routes");
-            Find<Button>("LoadRoutes").IsEnabled = !busy && !active && p != null;
-            Find<Button>("ClearRoutes").IsEnabled = !busy && !active && routed;
+            string summary = routed && p != null && p.Direct != null ? CountryRules.Read(p.Direct).Summary() : "Profile routes";
+            if (routed) note = "Country rules   ·   DNS via VPN   ·   External IPv6 blocked";
+            Find<TextBlock>("PolicySummary").Text = p == null ? "Choose a profile first" : summary;
+            bool editable = !busy && !active && p != null;
+            Find<Button>("EditRoutes").IsEnabled = editable;
+            Find<Button>("SettingsRoutes").IsEnabled = editable;
+            if ((busy || active) && Find<StackPanel>("Editor").Visibility == Visibility.Visible) Navigate(false);
             if (state.State == "on")
             {
                 title = "Tunnel active";
@@ -76,7 +97,7 @@ namespace WGSplit
                 if (state.Handshake > 0)
                 {
                     var last = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(state.Handshake);
-                    title = (DateTime.UtcNow - last).TotalMinutes < 3 ? "Connected" : "Tunnel active";
+                    title = state.Connected ? "Connected" : "Tunnel active";
                     subtitle = "Last handshake at " + last.ToLocalTime().ToString("HH:mm:ss");
                 }
             }
@@ -90,7 +111,7 @@ namespace WGSplit
             Find<TextBlock>("Headline").Text = title;
             Find<TextBlock>("Caption").Text = subtitle;
             Find<TextBlock>("ActionText").Text = action;
-            Find<Ellipse>("Dot").Fill = new SolidColorBrush(state.State == "on" ? Color.FromRgb(101,229,197) : Color.FromRgb(169,189,207));
+            Find<Ellipse>("Dot").Fill = new SolidColorBrush(state.Connected ? Color.FromRgb(112,236,163) : Color.FromRgb(255,186,152));
             Find<TextBlock>("Endpoint").Text = p == null ? "—" : p.Endpoint;
             Find<TextBlock>("Address").Text = p == null ? "—" : p.Addresses;
             Find<TextBlock>("Routes").Text = p == null ? "—" : p.Routes;

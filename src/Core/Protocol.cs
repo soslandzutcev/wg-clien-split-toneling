@@ -21,6 +21,15 @@ namespace WGSplit
         public string State = "off", Id = "", Error = "";
         public long Handshake;
         public bool Routed;
+        public bool Connected
+        {
+            get
+            {
+                long age = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - Handshake;
+                bool connected = State == "on" && Handshake > 0 && age >= 0 && age < 180;
+                return connected;
+            }
+        }
         public bool Active { get { bool active = State == "on" || State == "pending" || State == "failed"; return active; } }
     }
 

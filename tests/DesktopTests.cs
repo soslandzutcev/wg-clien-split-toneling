@@ -12,12 +12,12 @@ namespace WGSplit
         static void Snapshot(Dashboard view, string name)
         {
             var root = (FrameworkElement)view.Window.Content;
-            var size = new Size(490, 620);
+            var size = new Size(526, 704);
             ((System.Windows.Controls.DockPanel)root).Background = view.Window.Background;
             root.Measure(size);
             root.Arrange(new Rect(size));
             root.UpdateLayout();
-            var target = new RenderTargetBitmap(490, 620, 96, 96, PixelFormats.Pbgra32);
+            var target = new RenderTargetBitmap(526, 704, 96, 96, PixelFormats.Pbgra32);
             target.Render(root);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(target));
@@ -36,16 +36,44 @@ namespace WGSplit
             view.List.SelectedIndex = 0;
             view.Paint(profile, new Status(), null);
             Assert(view.Power.IsEnabled && view.Remove.Visibility == Visibility.Visible, "Profile actions");
+            view.Editor.Open(profile);
+            var picker = view.Find<ComboBox>("Country");
+            var search = view.Find<TextBox>("Search");
+            search.Text = "герман";
+            Assert(picker.SelectedItem == Country.All["DE"], "Russian name search");
+            search.Text = "zzzzzz";
+            Assert(!view.Find<Button>("AddRule").IsEnabled, "Search no results");
+            search.Text = "ru";
+            Assert(picker.SelectedItem == Country.All["RU"], "ISO code search");
+            view.Find<Button>("AddRule").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            search.Text = "Russia";
+            Assert(picker.Items.Count == 0, "Already assigned country");
+            search.Text = "Iceland";
+            Assert(picker.SelectedItem == Country.All["IS"], "English name search");
+            view.Find<ComboBox>("Action").SelectedIndex = 1;
+            view.Find<Button>("AddRule").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            view.Editor.Apply += delegate(Profile p, string data) { p.Direct = data; };
+            Assert(view.Find<StackPanel>("RuleRows").Children.Count == 2, "Two country rules");
+            Snapshot(view, "countries");
+            view.Find<Button>("SaveRules").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(profile.Direct == "countries/1|vpn|IS=vpn,RU=direct", "Country editor save");
+            view.Navigate(false);
             view.Paint(profile, new Status { State = "on" }, null);
             Assert(view.Find<TextBlock>("Headline").Text == "Tunnel active", "Unverified peer");
             Assert(!view.List.IsEnabled && !view.Import.IsEnabled, "Session locked");
             var now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
-            view.Paint(profile, new Status { State = "on", Handshake = now }, null);
+            view.Paint(profile, new Status { State = "on", Handshake = now, Routed = true }, null);
             Assert(view.Find<TextBlock>("Headline").Text == "Connected", "Recent handshake");
             Snapshot(view, "connected");
             view.Navigate(true);
             Assert(view.Find<StackPanel>("Preferences").Visibility == Visibility.Visible, "Settings");
             Snapshot(view, "settings");
+            using (var idle = App.LoadIcon("WGSplit.ico"))
+            using (var online = App.LoadIcon("Connected.ico"))
+            {
+                Assert(idle.Width >= 16 && idle.Width == online.Width, "Both tray icons");
+                using (var bitmap = online.ToBitmap()) bitmap.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tray.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
             TrayTests(profile);
             app.Shutdown();
         }

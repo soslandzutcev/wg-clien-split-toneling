@@ -79,16 +79,18 @@ namespace WGSplit
                     Ipv6Guard.Install();
                     stage = "install the direct IPv4 routes on the current gateway";
                     routes = new DirectRoutes(policy);
-                    routes.Stage();
+                    if (!policy.Rules.DefaultDirect) routes.Stage();
                     stage = "reserve local DNS port 53 on loopback";
                     dns = new PolicyDns(policy, routes);
                     dns.Start();
-                    config = RoutingPolicy.TunnelConfig(p);
+                    config = policy.TunnelConfig(p);
                 }
                 stage = "start WireGuard";
                 Tunnel.Start(config, id.ToString("N"));
                 if (dns != null)
                 {
+                    stage = "install VPN country routes";
+                    if (policy.Rules.DefaultDirect) routes.Stage();
                     stage = "verify the VPN path to the configured DNS servers";
                     if (!SpinWait.SpinUntil(routes.DnsThroughTunnel, 10000)) throw new IOException();
                     dns.Ready = true;

@@ -58,8 +58,7 @@ namespace WGSplit
             LoadSettings();
             StartBrokerIfNeeded();
             SetupTray();
-            view.Find<Button>("LoadRoutes").Click += delegate { SetRouting(true); };
-            view.Find<Button>("ClearRoutes").Click += delegate { SetRouting(false); };
+            view.Editor.Apply += SetRouting;
             view.Power.Click += delegate { Toggle(); };
             view.Import.Click += delegate { Import(); };
             view.Remove.Click += delegate { Remove(); };
@@ -147,6 +146,7 @@ namespace WGSplit
         void Update()
         {
             view.Paint(Selected, state, pending);
+            SetTrayIcon(pending == null && state.Connected);
             tray.Text = "WG Split · " + view.Find<TextBlock>("Headline").Text;
         }
 

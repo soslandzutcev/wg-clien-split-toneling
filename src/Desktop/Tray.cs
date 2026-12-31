@@ -17,7 +17,8 @@ namespace WGSplit
         {
             while (menu.Items.Count > 0) menu.Items[0].Dispose();
             menu.Items.Add("Status: " + headline).Enabled = false;
-            if (state.Routed) menu.Items.Add(RoutingPolicy.Label).Enabled = false;
+            if (state.Routed && selected != null && selected.Direct != null)
+                menu.Items.Add(CountryRules.Read(selected.Direct).Summary()).Enabled = false;
             if (state.Active && selected != null)
                 menu.Items.Add("Addresses: " + selected.Addresses).Enabled = false;
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -63,6 +64,24 @@ namespace WGSplit
             }
         }
 
+        System.Drawing.Icon idleIcon, connectedIcon;
+
+        internal static System.Drawing.Icon LoadIcon(string name)
+        {
+            using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            using (var icon = new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize))
+            {
+                var copy = (System.Drawing.Icon)icon.Clone();
+                return copy;
+            }
+        }
+
+        void SetTrayIcon(bool connected)
+        {
+            var next = connected ? connectedIcon : idleIcon;
+            if (tray.Icon != next) tray.Icon = next;
+        }
+
         void SetupTray()
         {
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
@@ -72,7 +91,9 @@ namespace WGSplit
                     delegate { Show(); view.Navigate(true); }, Quit);
                 e.Cancel = false;
             };
-            tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
+            idleIcon = LoadIcon("WGSplit.ico");
+            connectedIcon = LoadIcon("Connected.ico");
+            SetTrayIcon(false);
             tray.ContextMenuStrip = menu;
             tray.MouseClick += delegate(object sender, Forms.MouseEventArgs e) { if (e.Button == Forms.MouseButtons.Left) Show(); };
             tray.Visible = true;
@@ -101,6 +122,8 @@ namespace WGSplit
             quitting = true;
             timer.Stop();
             tray.Dispose();
+            idleIcon.Dispose();
+            connectedIcon.Dispose();
             Application.Current.Shutdown();
         }
     }

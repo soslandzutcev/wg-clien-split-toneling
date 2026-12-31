@@ -16,10 +16,12 @@ namespace WGSplit
             public byte Length;
         }
 
-        public readonly Prefix[] Direct;
+        public readonly Prefix[] Exceptions;
+        readonly Prefix[] explicitDefault;
+        public readonly CountryRules Rules;
         public readonly IPAddress[] Resolvers;
         public const int Limit = 20000;
-        public const string Label = "RU IPs + .ru direct · IPv6 blocked";
+
         public const string Stub = "127.0.0.1";
 
         static uint Address(IPAddress ip)
@@ -29,14 +31,14 @@ namespace WGSplit
             return value;
         }
 
-        public bool IsDirect(IPAddress address)
+        static bool Contains(Prefix[] prefixes, IPAddress address)
         {
             uint value = Address(address);
-            int left = 0, right = Direct.Length - 1;
+            int left = 0, right = prefixes.Length - 1;
             while (left <= right)
             {
                 int i = left + (right - left) / 2;
-                var prefix = Direct[i];
+                var prefix = prefixes[i];
                 if (value < prefix.Network) right = i - 1;
                 else if (value - prefix.Network >= (1u << (32 - prefix.Length))) left = i + 1;
                 else return true;
@@ -44,10 +46,16 @@ namespace WGSplit
             return false;
         }
 
-        public static bool DirectHost(string host)
+        public bool IsDirect(IPAddress ip)
         {
-            bool direct = host.TrimEnd('.').EndsWith(".ru", StringComparison.OrdinalIgnoreCase);
+            bool direct = !Resolvers.Contains(ip) && (Rules.DefaultDirect != Contains(Exceptions, ip));
             return direct;
+        }
+
+        public bool HasExplicitRoute(IPAddress ip)
+        {
+            bool matched = Contains(Exceptions, ip) || Contains(explicitDefault, ip);
+            return matched;
         }
 
         public static string LoadCountry(string csv)
@@ -62,9 +70,25 @@ namespace WGSplit
         public RoutingPolicy(Profile profile, string direct)
         {
             if (profile.Routes != "0.0.0.0/0" || profile.Dns == "System default")
-                throw new InvalidDataException("RU routing needs AllowedIPs = 0.0.0.0/0 and explicit IPv4 DNS servers.");
+                throw new InvalidDataException("Country routing needs AllowedIPs = 0.0.0.0/0 and explicit IPv4 DNS servers.");
             if (string.IsNullOrEmpty(direct) || direct.Length > 420000)
-                throw new InvalidDataException("Missing or oversized RU country data.");
+                throw new InvalidDataException("Missing or oversized country data.");
+            Resolvers = profile.Dns.Split(',').Select(s => IPAddress.Parse(s.Trim())).Distinct().ToArray();
+            if (Resolvers.Length > 4 || Resolvers.Any(IPAddress.IsLoopback))
+                throw new InvalidDataException("Select up to four non-loopback IPv4 DNS servers.");
+            Rules = CountryRules.Read(direct);
+            explicitDefault = new Prefix[0];
+            if (direct.StartsWith(CountryRules.Header, StringComparison.Ordinal))
+            {
+                var exceptions = Rules.Routes.Where(r => r.Value != Rules.DefaultDirect).Select(r => Country.All[r.Key]).ToList();
+                if (exceptions.Sum(c => c.Count) > CountryRules.Limit)
+                    throw new InvalidDataException("Too many country routes. Change the default or remove a country.");
+                Exceptions = exceptions.SelectMany(c => c.Networks()).OrderBy(p => p.Network).ToArray();
+                explicitDefault = Rules.Routes.Where(r => r.Value == Rules.DefaultDirect)
+                    .SelectMany(r => Country.All[r.Key].Networks()).OrderBy(p => p.Network).ToArray();
+                return;
+            }
+
             var prefixes = new List<Prefix>();
             foreach (var line in direct.Split('\n'))
             {
@@ -78,9 +102,9 @@ namespace WGSplit
                     throw new InvalidDataException("Invalid country prefix or too many routes.");
                 prefixes.Add(new Prefix { Network = Address(ip), Length = bits });
             }
-            Direct = prefixes.OrderBy(p => p.Network).ToArray();
+            Exceptions = prefixes.OrderBy(p => p.Network).ToArray();
             ulong end = 0, total = 0;
-            foreach (var prefix in Direct)
+            foreach (var prefix in Exceptions)
             {
                 uint size = 1u << (32 - prefix.Length);
                 if (prefix.Network < end) throw new InvalidDataException("Overlapping country prefixes.");
@@ -88,9 +112,6 @@ namespace WGSplit
                 total += size;
             }
             if (total > 100000000) throw new InvalidDataException("Country coverage exceeds the safety limit.");
-            Resolvers = profile.Dns.Split(',').Select(s => IPAddress.Parse(s.Trim())).ToArray();
-            if (Resolvers.Length > 4 || Resolvers.Any(ip => IPAddress.IsLoopback(ip) || IsDirect(ip)))
-                throw new InvalidDataException("Select up to four VPN DNS servers outside the direct prefixes.");
         }
 
         public static bool Public(IPAddress ip)
@@ -103,14 +124,19 @@ namespace WGSplit
         }
 
         // Two /1 routes keep IPv4 coverage while allowing Windows to honor more specific direct routes.
-        public static string TunnelConfig(Profile p)
+        public string TunnelConfig(Profile p)
         {
             var result = new StringBuilder();
             bool dns = false;
             foreach (string row in p.Config.Split('\n'))
             {
                 string line = row.Trim();
-                if (line.StartsWith("AllowedIPs = ")) line = "AllowedIPs = 0.0.0.0/1, 128.0.0.0/1";
+                if (line == "[Interface]" && Rules.DefaultDirect) line += "\r\nTable = off";
+                if (line.StartsWith("AllowedIPs = "))
+                {
+                    line = "AllowedIPs = 0.0.0.0/1, 128.0.0.0/1";
+                    if (!Rules.DefaultDirect) line += ", " + string.Join(", ", Resolvers.Select(ip => ip + "/32"));
+                }
                 if (line.StartsWith("DNS = "))
                 {
                     if (dns) continue;
