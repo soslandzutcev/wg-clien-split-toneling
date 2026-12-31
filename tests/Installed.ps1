@@ -45,6 +45,9 @@ try {
         }
         & .\build\WGSplit.Tests.exe --installed
         if ($LASTEXITCODE) { throw 'Tunnel test failed.' }
+        if (Get-NetRoute -AddressFamily IPv4 | Where-Object { $_.RouteMetric -eq 347 -and $_.DestinationPrefix -like "198.18.*" }) {
+            throw "A benchmark route was left behind."
+        }
     } finally { Invoke-Msi '/x' $package }
     if (Get-Service -Name 'WGSplitBroker','WireGuardTunnel$WGSplit-781EC610' -ErrorAction SilentlyContinue) {
         throw 'A service was left behind.'

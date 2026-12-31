@@ -42,6 +42,16 @@ namespace WGSplit
         [DllImport("iphlpapi.dll")] static extern uint GetBestRoute2(IntPtr luid, uint index, IntPtr source,
             ref SocketAddress dest, uint options, out Row row, out SocketAddress preferred);
 
+        [DllImport("iphlpapi.dll")] static extern uint GetIpForwardTable2(ushort family, out IntPtr table);
+        [DllImport("iphlpapi.dll")] static extern void FreeMibTable(IntPtr table);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Table
+        {
+            public uint Count;
+            public Row First;
+        }
+
         const uint Metric = 347;
         static readonly string Journal = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "direct-routes.bin");
         readonly Dictionary<uint, DateTime> hosts = new Dictionary<uint, DateTime>();
@@ -152,6 +162,30 @@ namespace WGSplit
             return removed;
         }
 
+        // Match a single Windows table snapshot against the session journal. Looking up
+        // every prefix separately makes large country policies slow to disconnect.
+        static List<Row> Snapshot(ulong luid, uint next)
+        {
+            IntPtr table;
+            if (GetIpForwardTable2(2, out table) != 0) throw new IOException("Unable to read route table.");
+            var rows = new List<Row>();
+            try
+            {
+                int count = Marshal.ReadInt32(table);
+                int stride = Marshal.SizeOf(typeof(Row));
+                int offset = Marshal.OffsetOf(typeof(Table), "First").ToInt32();
+                for (int i = 0; i < count; i++)
+                {
+                    var address = IntPtr.Add(table, offset + i * stride);
+                    var row = (Row)Marshal.PtrToStructure(address, typeof(Row));
+                    if (row.Luid == luid && row.Next.Address == next && row.Metric == Metric && row.Protocol == 3)
+                        rows.Add(row);
+                }
+            }
+            finally { FreeMibTable(table); }
+            return rows;
+        }
+
         public static void Recover()
         {
             if (!File.Exists(Journal)) return;
@@ -162,10 +196,15 @@ namespace WGSplit
                 {
                     ulong luid = reader.ReadUInt64();
                     uint next = reader.ReadUInt32();
+                    var owned = new HashSet<ulong>();
                     while (reader.BaseStream.Position + 5 <= reader.BaseStream.Length)
+                        owned.Add(((ulong)reader.ReadUInt32() << 8) | reader.ReadByte());
+                    foreach (Row entry in Snapshot(luid, next))
                     {
-                        var row = Make(luid, next, reader.ReadUInt32(), reader.ReadByte());
-                        if (!Remove(row)) failed = true;
+                        if (!owned.Contains(((ulong)entry.Destination.Address << 8) | entry.Length)) continue;
+                        var row = entry;
+                        uint result = DeleteIpForwardEntry2(ref row);
+                        if (result != 0 && result != 1168) failed = true;
                     }
                 }
             }
