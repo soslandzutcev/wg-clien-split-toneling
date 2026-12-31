@@ -87,7 +87,16 @@ namespace WGSplit
             view.Paint(profile, new Status { State = "on" }, "Switching");
             Assert(!view.Import.IsEnabled && !view.Find<Button>("SaveProfile").IsEnabled, "Wait for switch before saving");
             var now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
-            view.Paint(profile, new Status { State = "on", Handshake = now, Routed = true }, null);
+            var onlineState = new Status { State = "on", Handshake = now, Routed = true,
+                Received = 1234567890, Sent = 187500000,
+                Usage = new Traffic { ProfileId = profile.Id.ToString("N"), TodayRx = 2100000000, TodayTx = 250000000,
+                    MonthRx = 15340000000, MonthTx = 1410000000, TotalRx = 93780000000, TotalTx = 7800000000 } };
+            view.Paint(profile, onlineState, null);
+            Assert(view.Find<TextBlock>("SessionRx").Text == "1.23 GB" &&
+                view.Find<TextBlock>("MonthTx").Text == "1.41 GB", "Session and profile traffic");
+            view.Paint(manual, onlineState, null);
+            Assert(view.Find<TextBlock>("TotalRx").Text == "—", "No history shown for another profile");
+            view.Paint(profile, onlineState, null);
             Assert(view.Find<TextBlock>("Headline").Text == "Connected", "Recent handshake");
             Snapshot(view, "connected");
             view.Navigate(true);

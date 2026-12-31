@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Pipes;
 using System.Security.AccessControl;
@@ -12,7 +12,6 @@ namespace WGSplit
     internal sealed class Broker : ServiceBase
     {
         readonly TrafficController traffic = new TrafficController();
-        readonly object changes = new object();
         NamedPipeServerStream pipe;
         volatile bool stopping;
 
@@ -51,7 +50,7 @@ namespace WGSplit
                     connected = true;
                     Request request = Protocol.Read<Request>(pipe, 3000);
                     Status answer;
-                    lock (changes)
+                    lock (traffic.SyncRoot)
                     {
                         if (stopping) break;
                         try { answer = traffic.Handle(request); }
@@ -77,7 +76,7 @@ namespace WGSplit
         {
             stopping = true;
             RequestAdditionalTime(60000);
-            lock (changes)
+            lock (traffic.SyncRoot)
             {
                 pipe.Dispose();
                 traffic.Stop();
@@ -87,7 +86,7 @@ namespace WGSplit
         protected override void OnShutdown()
         {
             stopping = true;
-            lock (changes) { traffic.Stop(); }
+            lock (traffic.SyncRoot) { traffic.Stop(); }
         }
     }
 }

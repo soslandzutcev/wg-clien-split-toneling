@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
@@ -19,7 +19,8 @@ namespace WGSplit
     public sealed class Status
     {
         public string State = "off", Id = "", Error = "";
-        public long Handshake;
+        public long Handshake, Received, Sent;
+        public Traffic Usage;
         public bool Routed;
         public bool Connected
         {

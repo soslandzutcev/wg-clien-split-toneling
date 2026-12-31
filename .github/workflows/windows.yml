@@ -121,6 +121,8 @@ jobs:
 
           Leave **Launch WG Split** checked to start the app after installation. This does not connect the VPN.
 
+          The compact window shows VPN bytes received and sent this session. Choose **Show details** for daily, monthly and all-time totals per profile.
+
           Select a tray profile to connect or switch immediately. Select the checked profile to disconnect. Traffic may use the regular network during a switch. Import a file or choose **Add manually** while connected to save another profile without switching.
 
           Open **Edit routes** to search 250 countries and territories by name or code, set a default path and assign Direct or VPN exceptions. Use **Show details** to expand the compact dashboard. Full IPv4 and country sessions block external IPv6. A green check on the tray icon indicates a recent handshake. WG Split has no independent kill switch.

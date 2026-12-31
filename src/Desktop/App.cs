@@ -80,8 +80,10 @@ namespace WGSplit
                 if (Selected != null)
                     Registry.SetValue(@"HKEY_CURRENT_USER\" + Settings, "Selected", Selected.Id.ToString("N"));
                 Update();
+                if (Selected != null && !state.Active) Refresh("status");
             };
             Screen.IsVisibleChanged += delegate { if (Screen.IsVisible) Refresh("status"); };
+            Screen.StateChanged += delegate { if (Screen.WindowState == WindowState.Normal) Refresh("status"); };
             timer.Tick += delegate { Refresh("status"); };
             Update();
             if (!Enabled("Hidden") || unreadable) Show();
@@ -113,20 +115,33 @@ namespace WGSplit
             catch { Alert("Could not import this file. Check its encoding and file permissions."); }
         }
 
-        void Remove()
+        async void Remove()
         {
             Profile item = Selected;
             if (item == null || state.Active || pending != null) return;
-            if (MessageBox.Show(Screen, "Remove this profile from WG Split? Make sure you have a backup.", "Remove profile",
+            if (MessageBox.Show(Screen, "Remove this profile and its traffic totals? Make sure you have a backup.", "Remove profile",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             try
             {
+                pending = "Removing profile";
+                Update();
+                if (polling != null) await polling;
+                var forget = new Request { Command = "forget", Id = item.Id.ToString("N") };
+                var answer = await Task.Run(() => Protocol.Send(forget));
+                if (answer.Active || answer.State == "unknown") throw new IOException();
                 File.Delete(vault.PathFor(item.Id));
                 profiles.Remove(item);
                 view.List.SelectedItem = profiles.FirstOrDefault();
                 Update();
             }
-            catch { Alert("Could not remove the encrypted profile."); }
+            catch { Alert("Could not remove the profile and traffic totals. Check the WG Split service."); }
+            finally
+            {
+                polling = null;
+                pending = null;
+                Update();
+                Refresh("status");
+            }
         }
 
         void Toggle()
@@ -149,6 +164,7 @@ namespace WGSplit
             timer.Stop();
             var previous = polling;
             var req = new Request { Command = command, ExpectedId = state.Id };
+            if (command == "status" && Selected != null) req.Id = Selected.Id.ToString("N");
             if (command == "connect" || command == "switch")
             {
                 target = target ?? Selected;
@@ -159,7 +175,8 @@ namespace WGSplit
                 pending = command == "switch" ? "Switching tunnel" : "Connecting";
             }
             if (command == "disconnect") pending = "Disconnecting";
-            Update();
+            if (command != "status") Update();
+            Status before = state;
             try
             {
                 if (previous != null)
@@ -178,14 +195,24 @@ namespace WGSplit
             if (state.Active) view.List.SelectedItem = profiles.FirstOrDefault(p => p.Id.ToString("N") == state.Id);
             pending = null;
             polling = null;
-            Update();
+            bool visible = Screen.IsVisible && Screen.WindowState != WindowState.Minimized;
+            if (command == "status" && state.State == "on" && before.State == "on" && state.Id == before.Id &&
+                state.Handshake == before.Handshake && before.Routed == state.Routed &&
+                state.Connected == (connectedIcon == tray.Icon))
+                view.PaintTraffic(Selected, state);
+            else Update();
+            if (command == "status" && !state.Active && Selected != null && Selected.Id.ToString("N") != req.Id)
+            {
+                Refresh("status");
+                return;
+            }
             if (command != "status")
             {
                 if (!string.IsNullOrEmpty(state.Error)) Alert(state.Error);
                 else if (Enabled("Notifications"))
                     tray.ShowBalloonTip(3000, "WG Split", view.Find<TextBlock>("Headline").Text, System.Windows.Forms.ToolTipIcon.Info);
             }
-            timer.Interval = TimeSpan.FromSeconds(Screen.IsVisible ? (state.Active ? 5 : 10) : 45);
+            timer.Interval = TimeSpan.FromSeconds(visible ? (state.State == "on" ? 1 : 10) : 45);
             timer.Start();
         }
     }

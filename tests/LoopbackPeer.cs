@@ -40,6 +40,8 @@ namespace WGSplit
                     status = Protocol.Send(new Request { Command = "status" });
                 } while (!status.Connected && DateTime.UtcNow < until);
                 Assert(status.Connected, "WireGuardNT loopback handshake failed.");
+                Assert(status.Sent > 0 && status.Received > 0 && status.Usage != null &&
+                    status.Usage.TotalTx >= status.Sent && status.Usage.TotalRx >= status.Received, "WireGuardNT byte counters");
                 Console.WriteLine("Local WireGuard peer handshake confirmed by the installed broker.");
             }
         }

@@ -108,6 +108,13 @@
                 <TextBlock Name="Chevron" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="9,0,0,0" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
+            <StackPanel Name="SessionTraffic" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                        Margin="8,0,10,0" ToolTip="Current VPN session · Received / Sent" Visibility="Collapsed">
+              <TextBlock Text="↓" Foreground="#137653" FontSize="17" FontWeight="SemiBold"/>
+              <TextBlock Name="SessionRx" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,14,0"/>
+              <TextBlock Text="↑" Foreground="#A12131" FontSize="17" FontWeight="SemiBold"/>
+              <TextBlock Name="SessionTx" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"/>
+            </StackPanel>
             <TextBlock Name="CurrentProfile" FontWeight="SemiBold" Foreground="#64565A" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
           </DockPanel>
           <StackPanel Name="Details" Visibility="Collapsed">
@@ -135,6 +142,29 @@
                   <TextBlock Name="PolicySummary" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4,0,0"/>
                 </StackPanel>
               </DockPanel>
+            </Border>
+            <Border Name="UsageCard" Style="{StaticResource Card}" Visibility="Collapsed">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="27"/><RowDefinition Height="26"/><RowDefinition Height="26"/><RowDefinition Height="22"/>
+                  </Grid.RowDefinitions>
+                  <TextBlock Text="VPN TRAFFIC" Style="{StaticResource Label}"/>
+                  <TextBlock Grid.Column="1" Text="↓ Received" Foreground="#137653" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                  <TextBlock Grid.Column="2" Text="↑ Sent" Foreground="#A12131" HorizontalAlignment="Right" FontWeight="SemiBold"/>
+                  <TextBlock Grid.Row="1" Text="Today" Foreground="#75646B"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" Name="TodayRx" Style="{StaticResource Detail}"/>
+                  <TextBlock Grid.Row="1" Grid.Column="2" Name="TodayTx" Style="{StaticResource Detail}"/>
+                  <TextBlock Grid.Row="2" Text="This month" Foreground="#75646B"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" Name="MonthRx" Style="{StaticResource Detail}"/>
+                  <TextBlock Grid.Row="2" Grid.Column="2" Name="MonthTx" Style="{StaticResource Detail}"/>
+                  <TextBlock Grid.Row="3" Text="All time" Foreground="#75646B"/>
+                  <TextBlock Grid.Row="3" Grid.Column="1" Name="TotalRx" Style="{StaticResource Detail}"/>
+                  <TextBlock Grid.Row="3" Grid.Column="2" Name="TotalTx" Style="{StaticResource Detail}"/>
+                </Grid>
+                <TextBlock Name="UsageWarning" Text="Traffic totals could not be saved." Visibility="Collapsed" Foreground="#A12131" FontSize="12"/>
+              </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}">
               <StackPanel>
@@ -242,7 +272,7 @@
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Text="ABOUT THIS BUILD" Style="{StaticResource Label}"/>
-              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.3.2  ·  Windows x64  ·  WireGuardNT"/>
+              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.4.0  ·  Windows x64  ·  WireGuardNT"/>
               <TextBlock Foreground="#75646B" TextWrapping="Wrap" Text="Closing the app leaves the tunnel running until you disconnect or shut down Windows. Launching the app does not automatically connect."/>
               <TextBlock Foreground="#75646B" Margin="0,10,0,0" TextWrapping="Wrap" Text="One IPv4 peer per profile. Domain routing relies on the managed DNS resolver. Encrypted DNS and shared IPs can change the result. No independent kill switch."/>
               <Button Name="Website" Content="Project releases  ↗" HorizontalAlignment="Left" Margin="0,16,0,0"/>

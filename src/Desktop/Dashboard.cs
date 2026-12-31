@@ -9,7 +9,7 @@ using System.Windows.Shapes;
 
 namespace WGSplit
 {
-    internal sealed class Dashboard
+    internal sealed partial class Dashboard
     {
         public readonly Window Window;
         public readonly ComboBox List;
@@ -116,6 +116,7 @@ namespace WGSplit
                 Expand(p == null);
             }
             Find<TextBlock>("CurrentProfile").Text = p == null ? "Add a VPN profile" : p.Name;
+            PaintTraffic(p, state);
             bool active = state.Active;
             bool busy = pending != null;
             bool ready = state.State == "off";

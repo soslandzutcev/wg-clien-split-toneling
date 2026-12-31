@@ -96,6 +96,7 @@ namespace WGSplit
                     Assert(!File.ReadAllText(vault.PathFor(p.Id)).Contains(key), "No clear text key");
                 }
                 finally { File.Delete(vault.PathFor(p.Id)); }
+                TrafficTests();
                 DesktopTests(p);
                 Console.WriteLine("Passed {0} checks.", count);
                 return 0;

@@ -38,6 +38,12 @@ namespace WGSplit
             Assert(next.State == "on" && next.Id == request.Id, "Switch failed. " + next.Error);
             var stopped = Protocol.Send(new Request { Command = "disconnect", ExpectedId = request.Id });
             Assert(stopped.State == "off", "Disconnect failed. " + stopped.Error);
+            var saved = Protocol.Send(new Request { Command = "status", Id = id });
+            Assert(saved.Usage != null && saved.Usage.TotalRx > 0 && saved.Usage.TotalTx > 0 &&
+                saved.Received == 0 && saved.Sent == 0, "Profile totals survive switching and disconnection");
+            Protocol.Send(new Request { Command = "forget", Id = id });
+            var empty = Protocol.Send(new Request { Command = "status", Id = id });
+            Assert(empty.Usage.TotalTx == 0 && empty.Usage.TotalRx == 0, "Profile removal clears traffic");
             Console.WriteLine("Switch and disconnect verified.");
             InstalledPolicyTests(config);
             request.Command = "connect";

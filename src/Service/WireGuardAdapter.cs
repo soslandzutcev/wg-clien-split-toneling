@@ -122,7 +122,7 @@ namespace WGSplit
             finally { Array.Clear(data, 0, data.Length); }
         }
 
-        public long Inspect(out string publicKey)
+        public long Inspect(out string publicKey, Status status = null)
         {
             int state;
             if (!WireGuardGetAdapterState(this, out state) || state != 1) throw new IOException();
@@ -132,7 +132,13 @@ namespace WGSplit
             {
                 if (!WireGuardGetConfiguration(this, data, ref size)) throw new Win32Exception();
                 if (size < Header + Peer || BitConverter.ToInt32(data, 72) != 1) throw new IOException();
-                publicKey = Convert.ToBase64String(data, 38, 32);
+                publicKey = null;
+                if (status == null) publicKey = Convert.ToBase64String(data, 38, 32);
+                else
+                {
+                    status.Sent = BitConverter.ToInt64(data, Header + 104);
+                    status.Received = BitConverter.ToInt64(data, Header + 112);
+                }
                 long fileTime = BitConverter.ToInt64(data, Header + 120);
                 long seconds = fileTime == 0 ? 0 : DateTimeOffset.FromFileTime(fileTime).ToUnixTimeSeconds();
                 return seconds;

@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace WGSplit
 {
-    internal sealed class TrafficController
+    internal sealed partial class TrafficController
     {
         static readonly string Marker = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "routing.active");
         DirectRoutes routes;
@@ -18,6 +18,7 @@ namespace WGSplit
         public void Stop()
         {
             if (dns != null) { dns.Dispose(); dns = null; }
+            EndSession();
             Tunnel.Stop();
             if (routes != null) { routes.Dispose(); routes = null; }
             if (File.Exists(Marker))
@@ -28,7 +29,7 @@ namespace WGSplit
             }
         }
 
-        Status Inspect()
+        Status Inspect(string selected = null)
         {
             var status = Tunnel.Inspect();
             if (routes != null && (!status.Active || status.State == "failed" || !routes.IsAvailable()))
@@ -36,6 +37,7 @@ namespace WGSplit
                 Stop();
                 status = new Status { Error = "The tunnel or direct gateway changed. Reconnect to restore routing." };
             }
+            AttachUsage(status, selected);
             status.Routed = routes != null;
             return status;
         }
@@ -43,7 +45,17 @@ namespace WGSplit
         public Status Handle(Request request)
         {
             if (request == null || request.Version != 1) throw new InvalidDataException();
-            var state = Inspect();
+            var state = Inspect(request.Id);
+            if (request.Command == "forget")
+            {
+                Guid removed;
+                if (state.Active || !Guid.TryParseExact(request.Id, "N", out removed)) throw new InvalidDataException();
+                string key = removed.ToString("N");
+                TrafficMeter.Remove(key);
+                if (key == cachedId) { meter = null; cachedId = null; }
+                state.Usage = null;
+                return state;
+            }
             if (request.Command == "status") return state;
             if (state.Active && request.Command != "connect" && state.Id != request.ExpectedId)
             {
@@ -53,7 +65,7 @@ namespace WGSplit
             if (request.Command == "disconnect")
             {
                 Stop();
-                state = Inspect();
+                state = Inspect(request.ExpectedId);
                 return state;
             }
             if (request.Command != "connect" && request.Command != "switch") throw new InvalidDataException();
@@ -88,6 +100,7 @@ namespace WGSplit
                 }
                 stage = "start WireGuard";
                 Tunnel.Start(p, policy, id.ToString("N"), ref stage);
+                BeginSession();
                 if (dns != null)
                 {
                     stage = "install VPN country routes";

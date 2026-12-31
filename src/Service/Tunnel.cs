@@ -46,7 +46,7 @@ namespace WGSplit
             try
             {
                 string unused;
-                result.Handshake = adapter.Inspect(out unused);
+                result.Handshake = adapter.Inspect(out unused, result);
                 result.State = "on";
             }
             catch { result.State = "failed"; }
