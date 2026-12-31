@@ -4,27 +4,32 @@
 
 WG Split is a [WireGuard](https://www.wireguard.com/) VPN client for Windows with **country-based split tunneling**. Search for a country, choose **Direct** or **VPN**, and set a default route for destinations that match no rule. Country rules use an offline GeoIP database.
 
-Manage profiles from the desktop or system tray. Windows selects the outgoing interface before traffic reaches the tunnel. WireGuard for Windows handles the VPN connection.
+Manage profiles from the desktop or system tray. Windows selects the outgoing interface before traffic reaches the tunnel. WG Split Service controls the bundled WireGuardNT adapter directly.
 
 **For Windows 10 and 11 x64.** Each profile supports one IPv4 peer. One tunnel can run at a time. Choose between the routes in your profile and country rules for direct and VPN traffic. There is no independent kill switch.
 
 ## Install
 
-1. Install [WireGuard for Windows](https://www.wireguard.com/install/) in its default location. WG Split also requires .NET Framework 4.8 or later.
+1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
 2. Download [WGSplit-x64.msi](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest/download/WGSplit-x64.msi) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
 3. The MSI is unsigned. Compare the output of `Get-FileHash .\WGSplit-x64.msi` in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run `WGSplit-x64.msi` and approve installation of **WG Split Service**. Open **WG Split** from the Start menu using the Windows account that installed it.
 
 ## Connect a profile
 
-Choose **Import .conf** and open the complete WireGuard client file supplied by your VPN administrator. Review the endpoint, local address, allowed IPs and DNS servers before choosing **Connect**. If a separate WireGuard tunnel is running, WG Split asks you to disconnect it first.
+The compact window shows the current profile, VPN status and connection button. Choose **Show details** to access profiles, country routing and tunnel details. With no saved profile, this section opens automatically.
+
+- Choose **Import .conf** to open a complete WireGuard client file.
+- Choose **Add manually** to name a profile and paste a configuration or use **Insert template**. Remove the leading `#` on any optional settings you fill in. Choose **Save profile**. Keep the keys private. The editor displays them as plain text.
+
+Review the endpoint, local address, allowed IPs and DNS servers before choosing **Connect**. If a separate WireGuard tunnel is running, WG Split asks you to disconnect it first.
 
 | Status | Meaning |
 | --- | --- |
 | Disconnected | WG Split has no active tunnel. |
 | Tunnel active | The tunnel service is running. No recent handshake has been observed. An idle peer may be silent. |
 | Connected | The peer completed a handshake within the last three minutes. This alone does not verify internet access. |
-| Setup required | Install WireGuard for Windows in its default location. |
+| Repair required | Repair the WG Split installation to restore the bundled library. |
 | Status unavailable | Check that WG Split Service is running and that you are using the installing account. |
 
 ### System tray
@@ -33,7 +38,7 @@ Left-click the tray icon to open the window. Right-click for the current status,
 
 - Select a profile to connect. Select the checked profile again to disconnect.
 - Select a different profile and confirm the switch. Traffic may use the regular network between sessions.
-- Use **Manage tunnels…** to review profiles or **Import tunnel from file…** to add one while disconnected.
+- Use **Manage tunnels…** to review profiles and **Import tunnel from file…** or **Add manually…** to add one while disconnected.
 - **Quit app** closes the desktop process. The service keeps an active tunnel running. Choose **Disconnect** first to stop the VPN.
 
 **Settings** controls launch at sign-in, starting or minimizing to the tray, closing behavior and notifications. Starting the app does not automatically connect a tunnel.
@@ -47,12 +52,12 @@ Import a UTF-8 `.conf` file of up to 64 KiB with one `[Interface]` followed by o
 | `[Interface]` | `PrivateKey`, `Address` | `DNS`, `ListenPort`, `MTU` |
 | `[Peer]` | `PublicKey`, `Endpoint`, `AllowedIPs` | `PresharedKey`, `PersistentKeepalive` |
 
-Use IPv4 CIDR notation for addresses and routes, IPv4 literals for DNS, and a hostname or IPv4 address with a port for the endpoint. IPv6 entries, scripts, `Table` and unknown directives are rejected.
+Use IPv4 CIDR notation for addresses and routes, IPv4 literals for DNS, and a hostname or IPv4 address with a port for the endpoint. The common pair `AllowedIPs = 0.0.0.0/0, ::/0` is saved as an IPv4 default with external IPv6 blocked during the session. Other IPv6 entries, scripts, `Table` and unknown directives are rejected.
 
 - `AllowedIPs = 0.0.0.0/0` requests a full IPv4 tunnel.
 - `AllowedIPs = 10.20.0.0/16, 192.168.50.0/24` requests routes for those two networks. Other traffic, including IPv6, may use another interface.
 
-See [WireGuard for Windows routing and firewall behavior](https://git.zx2c4.com/wireguard-windows/tree/docs/netquirk.md) for the default profile mode.
+Full IPv4 sessions use two /1 routes and block external IPv6 through Windows Firewall. More specific Windows routes can still take precedence. WG Split does not enforce the WireGuard for Windows firewall policy.
 
 ### Split tunneling by country
 
@@ -68,9 +73,9 @@ Windows applies routes to all processes. Explicit country IP rules take priority
 
 ### Local data and removal
 
-Profiles are encrypted with Windows DPAPI for the current user under `%LOCALAPPDATA%\WGSplit\Profiles`. The service keeps a separately encrypted session copy while a tunnel is active. The original file stays where you imported it. Keep it private and out of version control.
+Profiles are encrypted with Windows DPAPI for the current user under `%LOCALAPPDATA%\WGSplit\Profiles`. The service passes the session configuration to WireGuardNT in memory. The original file stays where you imported it. Keep it private and out of version control.
 
-To remove saved profiles, disconnect and choose **Remove** for each one before uninstalling. Quit the app and uninstall **WG Split** from Windows Settings. The separate WireGuard installation, original files and any remaining user profiles are retained.
+To remove saved profiles, disconnect and choose **Remove** for each one before uninstalling. Quit the app and uninstall **WG Split** from Windows Settings. Original files, remaining user profiles and any independent installation of WireGuard for Windows are retained.
 
 ## Build and test
 
@@ -80,9 +85,9 @@ Run Windows PowerShell 5.1 from the repository root on x64 Windows with .NET Fra
 .\build.ps1
 ```
 
-The script compiles the desktop client, service and shared library, runs local tests and creates `dist\WGSplit-x64.msi`. It downloads and verifies a pinned country dataset for offline use. It also downloads WiX 3.14.1 on the first packaging run and checks the archive's SHA-256 digest. Use `.\build.ps1 -SkipInstaller` to compile and run local tests without downloading WiX. Local tests use generated profiles and leave the network unchanged.
+The script compiles the desktop client, service and shared library, runs local tests and creates `dist\WGSplit-x64.msi`. It downloads and verifies a pinned country dataset for offline use. The build checks the [WireGuardNT 1.1 archive](https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip) SHA-256 and the DLL publisher signature. The MSI installs the unmodified x64 library and its license (WireGuardNT-LICENSE.txt). It also downloads WiX 3.14.1 on the first packaging run and checks the archive's SHA-256 digest. Use `.\build.ps1 -SkipInstaller` to compile and run local tests without downloading WiX. Local tests use generated profiles and leave the network unchanged.
 
-[GitHub Actions](.github/workflows/windows.yml) runs on pushes to `main`, version tags, pull requests and manual dispatch. The installation tests use a disposable Windows runner, the official WireGuard package, two local peers and test routes. They exercise tray startup, service communication, tunnel creation, a WireGuard handshake, profile switching, route staging, disconnection and uninstall. A remote peer, internet routing and leak prevention require separate network tests.
+[GitHub Actions](.github/workflows/windows.yml) runs on pushes to `main`, version tags, pull requests and manual dispatch. The installation tests use a disposable Windows runner, the standalone MSI, two local WireGuardNT peers and test routes. They exercise tray startup, service communication, tunnel creation, a WireGuard handshake, profile switching, route staging, disconnection and uninstall. A remote peer, internet routing and leak prevention require separate network tests.
 
 ### Publishing builds
 

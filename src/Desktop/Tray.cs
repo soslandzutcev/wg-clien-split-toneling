@@ -13,7 +13,7 @@ namespace WGSplit
 
         internal static void FillMenu(Forms.ContextMenuStrip menu, IEnumerable<Profile> profiles,
             Status state, string headline, Profile selected, bool busy, Action<Profile> choose,
-            Action toggle, Action manage, Action import, Action settings, Action quit)
+            Action toggle, Action manage, Action import, Action manual, Action settings, Action quit)
         {
             while (menu.Items.Count > 0) menu.Items[0].Dispose();
             menu.Items.Add("Status: " + headline).Enabled = false;
@@ -41,6 +41,7 @@ namespace WGSplit
             }
             menu.Items.Add("Manage tunnels…", null, delegate { manage(); });
             menu.Items.Add("Import tunnel from file…", null, delegate { import(); }).Enabled = !busy && !state.Active;
+            menu.Items.Add("Add manually…", null, delegate { manual(); }).Enabled = !busy && !state.Active;
             menu.Items.Add("Settings", null, delegate { settings(); });
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit app", null, delegate { quit(); });
@@ -86,9 +87,9 @@ namespace WGSplit
         {
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e) {
                 FillMenu(menu, profiles, state, view.Find<TextBlock>("Headline").Text, Selected, pending != null,
-                    Choose, Toggle, delegate { Show(); view.Navigate(false); },
+                    Choose, Toggle, delegate { Show(); view.Navigate(false); view.Expand(true); },
                     delegate { Show(); view.Navigate(false); Import(); },
-                    delegate { Show(); view.Navigate(true); }, Quit);
+                    OpenManual, delegate { Show(); view.Navigate(true); }, Quit);
                 e.Cancel = false;
             };
             idleIcon = LoadIcon("WGSplit.ico");

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
@@ -38,7 +38,7 @@ namespace WGSplit
                     if (MessageBox.Show(Screen, message, "Confirm routing policy", MessageBoxButton.YesNo,
                         MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 }
-                else if (MessageBox.Show(Screen, "Remove country routing and IPv6 protection for this profile?",
+                else if (MessageBox.Show(Screen, "Remove country routing? Full IPv4 tunnels still block external IPv6.",
                     "Use profile routes", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 profile.Direct = policy;
                 vault.Update(profile);

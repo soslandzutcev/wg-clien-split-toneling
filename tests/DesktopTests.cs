@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -31,11 +31,30 @@ namespace WGSplit
             var view = new Dashboard();
             view.Paint(null, new Status(), null);
             Assert(!view.Power.IsEnabled && view.Import.IsEnabled, "Empty state");
+            Assert(view.Find<StackPanel>("Details").Visibility == Visibility.Visible, "First profile expanded");
             Snapshot(view, "welcome");
+            view.ShowManual();
+            Snapshot(view, "manual");
+            view.Find<TextBox>("NewConfig").Text = "draft";
+            view.Navigate(false);
+            Assert(view.Find<TextBox>("NewConfig").Text.Length == 0, "Manual draft cleared");
+            var manual = App.ManualProfile("  Home  ", profile.Config);
+            Assert(manual.Id != Guid.Empty && manual.Name == "Home" && manual.Config == profile.Config, "Manual profile");
+            try { App.ManualProfile(" ", profile.Config); throw new Exception("Blank name accepted"); }
+            catch (InvalidDataException) { count++; }
+            try { App.ManualProfile("Test", "[Peer]"); throw new Exception("Incomplete peer accepted"); }
+            catch (InvalidDataException) { count++; }
             view.List.Items.Add(profile);
             view.List.SelectedIndex = 0;
             view.Paint(profile, new Status(), null);
             Assert(view.Power.IsEnabled && view.Remove.Visibility == Visibility.Visible, "Profile actions");
+            Assert(view.Find<StackPanel>("Details").Visibility == Visibility.Collapsed, "Compact dashboard");
+            var content = (FrameworkElement)view.Window.Content;
+            content.Measure(new Size(526, double.PositiveInfinity));
+            Assert(content.DesiredSize.Height < 350, "Compact window height");
+            Snapshot(view, "compact");
+            view.Find<Button>("DetailsToggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(view.Find<StackPanel>("Details").Visibility == Visibility.Visible, "Expand details");
             view.Editor.Open(profile);
             var picker = view.Find<ComboBox>("Country");
             var search = view.Find<TextBox>("Search");

@@ -57,6 +57,9 @@ namespace WGSplit
                 foreach (var bad in new[] { "PostUp = whoami", "PreDown = test", "Table = off", "[Peer]",
                     "AllowedIPs = ::/0", "Endpoint = host:80", "AllowedIPs = 256.0.0.1/32", "AllowedIPs = 1.2.3.4/33" })
                     Reject(config + bad);
+                var dual = Profile.Parse(config.Replace("0.0.0.0/0", "0.0.0.0/0, ::/0"));
+                Assert(dual.Full && dual.Config == p.Config, "Dual defaults use IPv4 with external IPv6 blocked");
+                Reject(config.Replace("0.0.0.0/0", "10.0.0.0/8, ::/0"));
                 Reject(config.Replace("51820", "65536"));
                 Reject(config.Replace("example.org", "127.1"));
                 Reject(config.Replace(key, "INVALID"));

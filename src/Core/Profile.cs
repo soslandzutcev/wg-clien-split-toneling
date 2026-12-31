@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -119,6 +119,13 @@ namespace WGSplit
                 string key = allowed.FirstOrDefault(k => k.Equals(line.Substring(0, sep).Trim(), StringComparison.OrdinalIgnoreCase));
                 Check(key != null, "Unknown or misplaced setting. Scripts and custom routing directives are disabled.");
                 string value = line.Substring(sep + 1).Trim();
+                // Dual default exports use our IPv4 tunnel and the external IPv6 firewall guard.
+                if (key == "AllowedIPs" && value.Contains("::/0"))
+                {
+                    var pair = value.Split(',').Select(s => s.Trim()).ToArray();
+                    if (pair.Length == 2 && pair.Contains("0.0.0.0/0") && pair.Contains("::/0"))
+                        value = "0.0.0.0/0";
+                }
                 Validate(key, value);
                 bool list = key == "Address" || key == "AllowedIPs" || key == "DNS";
                 if (list) value = string.Join(", ", value.Split(',').Select(s => s.Trim()));

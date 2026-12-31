@@ -60,6 +60,7 @@ namespace WGSplit
             SetupTray();
             view.Editor.Apply += SetRouting;
             view.Power.Click += delegate { Toggle(); };
+            BindManualEntry();
             view.Import.Click += delegate { Import(); };
             view.Remove.Click += delegate { Remove(); };
             view.Find<Button>("Website").Click += delegate { Website(); };
@@ -106,15 +107,7 @@ namespace WGSplit
             if (dialog.ShowDialog(Screen) != true) return;
             try
             {
-                var p = Profile.Import(dialog.FileName);
-                if (profiles.Any(item => item.Config == p.Config)) { Alert("This configuration is already saved."); return; }
-                string original = p.Name;
-                int suffix = 2;
-                while (profiles.Any(item => item.Name == p.Name)) p.Name = original + " (" + (suffix++) + ")";
-                vault.Save(p);
-                profiles.Add(p);
-                view.List.SelectedItem = p;
-                Update();
+                SaveProfile(Profile.Import(dialog.FileName));
             }
             catch (InvalidDataException ex) { Alert(ex.Message); }
             catch { Alert("Could not import this file. Check its encoding and file permissions."); }
@@ -124,7 +117,7 @@ namespace WGSplit
         {
             Profile item = Selected;
             if (item == null || state.Active || pending != null) return;
-            if (MessageBox.Show(Screen, "Remove this saved profile? The original .conf file will be kept.", "Remove profile",
+            if (MessageBox.Show(Screen, "Remove this profile from WG Split? Make sure you have a backup.", "Remove profile",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             try
             {

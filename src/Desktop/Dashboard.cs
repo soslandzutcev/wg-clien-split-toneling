@@ -15,6 +15,16 @@ namespace WGSplit
         public readonly ComboBox List;
         public readonly Button Power, Import, Remove;
         public bool InSettings;
+        bool expanded;
+        bool? hadProfile;
+
+        public void Expand(bool show)
+        {
+            expanded = show;
+            Find<StackPanel>("Details").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            Find<TextBlock>("DetailsLabel").Text = show ? "Hide details" : "Show details";
+            Find<TextBlock>("Chevron").Text = show ? "\uE70E" : "\uE70D";
+        }
         public readonly CountryEditor Editor;
 
         public T Find<T>(string name) where T : class
@@ -27,6 +37,13 @@ namespace WGSplit
         {
             using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 Window = (Window)XamlReader.Load(xaml);
+            Window.MaxHeight = SystemParameters.WorkArea.Height;
+            Window.SizeChanged += delegate {
+                var area = SystemParameters.WorkArea;
+                if (Window.Top >= area.Top && Window.Top <= area.Bottom && Window.Top + Window.ActualHeight > area.Bottom)
+                    Window.Top = Math.Max(area.Top, area.Bottom - Window.ActualHeight);
+            };
+            Find<Button>("DetailsToggle").Click += delegate { Expand(!expanded); };
             List = Find<ComboBox>("Profiles");
             Power = Find<Button>("Toggle");
             Import = Find<Button>("Import");
@@ -55,6 +72,15 @@ namespace WGSplit
             }
         }
 
+        public void ShowManual()
+        {
+            if (Find<StackPanel>("ManualPage").Visibility == Visibility.Visible) return;
+            Navigate(true);
+            Find<StackPanel>("Preferences").Visibility = Visibility.Collapsed;
+            Find<StackPanel>("ManualPage").Visibility = Visibility.Visible;
+            Find<TextBox>("NewName").Focus();
+        }
+
         public void ShowEditor()
         {
             Navigate(true);
@@ -65,6 +91,11 @@ namespace WGSplit
         public void Navigate(bool settings)
         {
             InSettings = settings;
+            Find<ScrollViewer>("Page").ScrollToHome();
+            Find<StackPanel>("ManualPage").Visibility = Visibility.Collapsed;
+            Find<TextBox>("NewName").Clear();
+            Find<TextBox>("NewConfig").Clear();
+            Find<TextBlock>("Validation").Text = "";
             Find<StackPanel>("Editor").Visibility = Visibility.Collapsed;
             Find<StackPanel>("Dashboard").Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
             Find<StackPanel>("Preferences").Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
@@ -73,14 +104,20 @@ namespace WGSplit
 
         public void Paint(Profile p, Status state, string pending)
         {
+            if (hadProfile != (p != null))
+            {
+                hadProfile = p != null;
+                Expand(p == null);
+            }
+            Find<TextBlock>("CurrentProfile").Text = p == null ? "Add a VPN profile" : p.Name;
             bool active = state.Active;
             bool busy = pending != null;
             bool ready = state.State == "off";
             bool missing = state.State == "missing";
             string title = "Disconnected", subtitle = "Choose a profile to get started.";
             string action = active ? "Disconnect" : "Connect";
-            string note = p == null ? "Import a WireGuard client file with one IPv4 peer." :
-                p.Full ? "Full IPv4 tunnel  ·  Routes are defined by the profile." :
+            string note = p == null ? "Import a file or add an IPv4 profile manually." :
+                p.Full ? "Full IPv4 tunnel  ·  External IPv6 blocked" :
                 "Split routes  ·  Other traffic, including IPv6, may go outside the VPN.";
             bool routed = active ? state.Routed : p != null && p.Direct != null;
             string summary = routed && p != null && p.Direct != null ? CountryRules.Read(p.Direct).Summary() : "Profile routes";
@@ -121,6 +158,8 @@ namespace WGSplit
             Find<TextBlock>("Empty").Text = active ? "Active profile unavailable" : "No profiles yet";
             List.IsEnabled = !busy && !active && List.Items.Count > 0;
             Import.IsEnabled = !busy && !active;
+            Find<Button>("Manual").IsEnabled = Import.IsEnabled;
+            Find<Button>("SaveProfile").IsEnabled = Import.IsEnabled;
             Remove.Visibility = p != null && !active ? Visibility.Visible : Visibility.Collapsed;
             Remove.IsEnabled = !busy && (ready || missing);
             Power.IsEnabled = !busy && (missing || active || (ready && p != null));
