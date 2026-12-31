@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reflection;
 using System.Windows;
@@ -105,7 +105,7 @@ namespace WGSplit
             else if (state.State == "pending") { title = "Starting tunnel"; subtitle = "Waiting for WireGuard."; }
             else if (state.State == "unknown") { title = "Status unavailable"; subtitle = "Check the WG Split service."; note = state.Error; }
             else if (state.State == "checking") { title = "Checking status"; subtitle = "Contacting the local service…"; }
-            else if (missing) { title = "Setup required"; subtitle = "Install WireGuard for Windows first."; action = "Get WireGuard"; }
+            else if (missing) { title = "Repair required"; subtitle = "WireGuardNT is missing."; action = "Get WG Split"; }
             else if (p != null) subtitle = "Ready to connect.";
             if (busy) { title = pending; subtitle = "Applying network settings…"; }
             Find<TextBlock>("Headline").Text = title;

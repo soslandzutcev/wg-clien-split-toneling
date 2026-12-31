@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -18,8 +18,9 @@ namespace WGSplit
             Assert(policy.IsDirect(IPAddress.Parse("203.0.113.255")), "CIDR upper boundary");
             Assert(!policy.IsDirect(IPAddress.Parse("203.0.114.0")), "Outside CIDR");
             Assert(policy.Rules.HostIsDirect("Example.RU.") && !policy.Rules.HostIsDirect("notru.com"), "Suffix match");
-            var tunnel = Profile.Parse(policy.TunnelConfig(p));
-            Assert(tunnel.Dns == RoutingPolicy.Stub && !tunnel.Full && p.Full, "Session-only routes and stub");
+            var routes = AdapterNetwork.TunnelRoutes(p, policy);
+            Assert(routes.Contains("0.0.0.0/1") && routes.Contains("128.0.0.0/1") &&
+                routes.Contains("10.7.0.1/32") && p.Full, "Session-only routes and resolver");
             foreach (string invalid in new[] { "", "0.0.0.0/0", "127.0.0.1/32", "203.0.113.1/24", ranges + "\n203.0.113.0/25" })
             {
                 try { new RoutingPolicy(p, invalid); throw new Exception("Invalid policy accepted."); }
@@ -44,7 +45,7 @@ namespace WGSplit
             Assert(second.IsDirect(ru) && !second.IsDirect(iceland), "VPN exception");
             Assert(second.IsDirect(IPAddress.Parse("203.0.113.1")) && !second.IsDirect(second.Resolvers[0]), "DNS forced through VPN");
             Assert(second.Rules.HostIsDirect("a.ru") && !second.Rules.HostIsDirect("a.is"), "Country DNS");
-            Assert(second.TunnelConfig(p).Contains("Table = off"), "Direct default suppresses WireGuard routes");
+            Assert(AdapterNetwork.TunnelRoutes(p, second).Length == 0, "Direct default suppresses WireGuard routes");
             Assert(Country.All.Count == 250 && Country.All["US"].Count > 20000, "Embedded country database");
             foreach (var invalid in new[] { "countries/1|vpn|", "countries/1|vpn|XX=vpn", "countries/1|vpn|IS=vpn,IS=direct", "countries/1|vpn|IS=invalid" })
             {

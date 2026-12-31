@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -76,6 +76,19 @@ namespace WGSplit
             row.Metric = Metric;
             row.Protocol = 3;
             return row;
+        }
+
+        // These routes disappear with the adapter. Keep their metric separate from the recovery journal.
+        public static void AddTunnelRoute(ulong luid, string cidr)
+        {
+            var parts = cidr.Split('/');
+            byte length = byte.Parse(parts[1]);
+            var bytes = IPAddress.Parse(parts[0]).GetAddressBytes();
+            for (int bit = length; bit < 32; bit++) bytes[bit / 8] &= (byte)~(128 >> (bit % 8));
+            var row = Make(luid, 0, BitConverter.ToUInt32(bytes, 0), length);
+            row.Metric = 0;
+            uint result = CreateIpForwardEntry2(ref row);
+            if (result != 0 && result != 5010) throw new System.ComponentModel.Win32Exception((int)result);
         }
 
         public DirectRoutes(RoutingPolicy policy)

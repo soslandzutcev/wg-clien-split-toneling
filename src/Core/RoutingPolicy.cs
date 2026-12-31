@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -123,30 +123,5 @@ namespace WGSplit
             return valid;
         }
 
-        // Two /1 routes keep IPv4 coverage while allowing Windows to honor more specific direct routes.
-        public string TunnelConfig(Profile p)
-        {
-            var result = new StringBuilder();
-            bool dns = false;
-            foreach (string row in p.Config.Split('\n'))
-            {
-                string line = row.Trim();
-                if (line == "[Interface]" && Rules.DefaultDirect) line += "\r\nTable = off";
-                if (line.StartsWith("AllowedIPs = "))
-                {
-                    line = "AllowedIPs = 0.0.0.0/1, 128.0.0.0/1";
-                    if (!Rules.DefaultDirect) line += ", " + string.Join(", ", Resolvers.Select(ip => ip + "/32"));
-                }
-                if (line.StartsWith("DNS = "))
-                {
-                    if (dns) continue;
-                    line = "DNS = " + Stub;
-                    dns = true;
-                }
-                if (line.Length > 0) result.AppendLine(line);
-            }
-            string config = result.ToString();
-            return config;
-        }
     }
 }

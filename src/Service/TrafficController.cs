@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading;
 
@@ -71,22 +71,23 @@ namespace WGSplit
             string stage = "start WireGuard";
             try
             {
-                string config = p.Config;
-                if (policy != null)
+                if (p.Full)
                 {
                     stage = "enable IPv6 protection in Windows Firewall";
                     File.WriteAllText(Marker, "1");
                     Ipv6Guard.Install();
+                }
+                if (policy != null)
+                {
                     stage = "install the direct IPv4 routes on the current gateway";
                     routes = new DirectRoutes(policy);
                     if (!policy.Rules.DefaultDirect) routes.Stage();
                     stage = "reserve local DNS port 53 on loopback";
                     dns = new PolicyDns(policy, routes);
                     dns.Start();
-                    config = policy.TunnelConfig(p);
                 }
                 stage = "start WireGuard";
-                Tunnel.Start(config, id.ToString("N"));
+                Tunnel.Start(p, policy, id.ToString("N"), ref stage);
                 if (dns != null)
                 {
                     stage = "install VPN country routes";

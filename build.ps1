@@ -1,4 +1,4 @@
-﻿param([switch]$SkipInstaller, [switch]$SkipTests)
+param([switch]$SkipInstaller, [switch]$SkipTests)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -9,6 +9,7 @@ try {
         if ($LASTEXITCODE) { throw 'Compilation failed.' }
     }
     New-Item -ItemType Directory -Force -Path build,dist | Out-Null
+    & ./tools/WireGuardNT.ps1
     & ./tools/Icon.ps1
     $desktop = @('/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
         "/lib:$framework\WPF",'/r:PresentationCore.dll','/r:PresentationFramework.dll','/r:WindowsBase.dll',

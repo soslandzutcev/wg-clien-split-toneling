@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -96,8 +96,8 @@ namespace WGSplit
 
         void Website()
         {
-            try { Process.Start("https://www.wireguard.com/install/"); }
-            catch { Alert("Visit https://www.wireguard.com/install/ to get WireGuard."); }
+            try { Process.Start("https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest"); }
+            catch { Alert("Visit https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest to repair WG Split."); }
         }
 
         void Import()

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Linq;
@@ -12,7 +12,7 @@ namespace WGSplit
         {
             Assert(Environment.GetEnvironmentVariable("WG_TEST_ENV") == "github-hosted", "Requires disposable CI");
             var initial = Protocol.Send(new Request { Command = "status" });
-            Assert(initial.State == "off", "Expected WireGuard to be installed and idle.");
+            Assert(initial.State == "off", "Expected standalone driver library and idle broker.");
             Console.WriteLine("Installed broker answered the status query.");
 
             string placeholder = Key();
@@ -27,7 +27,7 @@ namespace WGSplit
                 .Any(n => n.Name == Tunnel.Name && n.GetIPProperties().UnicastAddresses
                 .Any(a => a.Address.ToString() == "192.0.2.2")), 10000), "Missing WireGuardNT address");
             Console.WriteLine("WireGuardNT adapter and IPv4 address verified.");
-            CheckHandshake(placeholder);
+            CheckHandshake(config, placeholder, id);
             var stale = Protocol.Send(new Request { Command = "disconnect", ExpectedId = "stale" });
             Assert(stale.Active && stale.Error.Length > 0, "Stale request accepted.");
             request.Command = "switch";

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -80,10 +80,10 @@ namespace WGSplit
                     try { Protocol.Read<Request>(invalid, 1000); throw new Exception("Oversized frame accepted"); }
                     catch (InvalidDataException) { count++; }
                 }
-                byte[] plain = Profile.Utf8.GetBytes(p.Config);
-                byte[] protectedBytes = Tunnel.Protect(plain);
-                Assert(plain.All(b => b == 0), "Session buffer cleanup");
-                Assert(Profile.Utf8.GetString(ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.CurrentUser)) == p.Config, "Session DPAPI");
+                var data = WireGuardAdapter.Encode(p, System.Net.IPAddress.Loopback);
+                Assert(data.Length == 240 && data[72] == 1 && data[152] == 25 && data[156] == 2 &&
+                    data[158] == 202 && data[159] == 108 && data[160] == 127 && data[232] == 2, "WireGuardNT layout");
+                Array.Clear(data, 0, data.Length);
                 var vault = new Vault(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "test-vault"));
                 try
                 {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -35,7 +35,7 @@ namespace WGSplit
             }
             if (state.Active || selected != null || state.State == "missing")
             {
-                string text = state.State == "missing" ? "Get WireGuard" : state.Active ? "Disconnect" : "Connect";
+                string text = state.State == "missing" ? "Get WG Split" : state.Active ? "Disconnect" : "Connect";
                 menu.Items.Add(text, null, delegate { toggle(); }).Enabled = canSwitch || state.State == "missing";
                 menu.Items.Add(new Forms.ToolStripSeparator());
             }

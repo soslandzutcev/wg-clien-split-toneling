@@ -1,6 +1,6 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="WG Split" Language="1033" Version="0.2.0" Manufacturer="WG Split"
+  <Product Id="*" Name="WG Split" Language="1033" Version="0.3.0" Manufacturer="WG Split"
            UpgradeCode="8D730E30-74D6-4D01-9DC5-D38DE7138740">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of WG Split is already installed."/>
@@ -24,6 +24,10 @@
           <Component Id="Core" Guid="7C1A1969-5485-4EC3-A1D7-6E502CF507A9" Win64="yes">
             <File Id="Library" Source="build\WGSplit.Core.dll" KeyPath="yes"/>
           </Component>
+          <Component Id="WireGuardNT" Guid="F34AAE97-41FF-49AB-9055-1234A9F299FB" Win64="yes">
+            <File Id="DriverLibrary" Source="build\wireguard.dll" KeyPath="yes"/>
+            <File Id="DriverLicense" Source="build\WireGuardNT-LICENSE.txt"/>
+          </Component>
           <Component Id="Broker" Guid="ACEA43B9-39FB-4B21-9B22-9C51AAB48392" Win64="yes">
             <File Id="ServiceExe" Source="build\WGSplitBroker.exe" KeyPath="yes"/>
             <RegistryValue Root="HKLM" Key="SOFTWARE\WGSplit" Name="Owner" Value="[UserSID]" Type="string"/>
@@ -39,6 +43,7 @@
     <Feature Id="Client" Title="WG Split" Level="1">
       <ComponentRef Id="Desktop"/>
       <ComponentRef Id="Core"/>
+      <ComponentRef Id="WireGuardNT"/>
       <ComponentRef Id="Broker"/>
     </Feature>
     <CustomAction Id="ClearStartup" FileKey="DesktopExe" ExeCommand="--remove-startup" Execute="immediate" Return="ignore"/>
