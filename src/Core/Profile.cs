@@ -16,6 +16,7 @@ namespace WGSplit
         public string Name { get; set; }
         public string Config, Endpoint, Addresses, Routes, Dns;
         public bool Full;
+        public string Direct;
         public const int Limit = 65536;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 

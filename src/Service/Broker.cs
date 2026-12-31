@@ -11,6 +11,7 @@ namespace WGSplit
 {
     internal sealed class Broker : ServiceBase
     {
+        readonly TrafficController traffic = new TrafficController();
         readonly object changes = new object();
         NamedPipeServerStream pipe;
         volatile bool stopping;
@@ -26,6 +27,7 @@ namespace WGSplit
 
         protected override void OnStart(string[] args)
         {
+            traffic.Recover();
             var owner = new SecurityIdentifier((string)Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WGSplit", "Owner", null));
             var acl = new PipeSecurity();
             acl.SetAccessRuleProtection(true, false);
@@ -52,7 +54,7 @@ namespace WGSplit
                     lock (changes)
                     {
                         if (stopping) break;
-                        try { answer = Tunnel.Handle(request); }
+                        try { answer = traffic.Handle(request); }
                         catch
                         {
                             answer = new Status { State = "unknown", Error = "Cannot verify the tunnel. Check Windows Services and WireGuard." };
@@ -78,14 +80,14 @@ namespace WGSplit
             lock (changes)
             {
                 pipe.Dispose();
-                Tunnel.Stop();
+                traffic.Stop();
             }
         }
 
         protected override void OnShutdown()
         {
             stopping = true;
-            lock (changes) { Tunnel.Stop(); }
+            lock (changes) { traffic.Stop(); }
         }
     }
 }

@@ -42,7 +42,9 @@
       <ComponentRef Id="Broker"/>
     </Feature>
     <CustomAction Id="ClearStartup" FileKey="DesktopExe" ExeCommand="--remove-startup" Execute="immediate" Return="ignore"/>
+    <Property Id="NOSTART" Secure="yes"/>
     <InstallExecuteSequence>
+      <StartServices>NOT NOSTART</StartServices>
       <Custom Action="ClearStartup" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
     </InstallExecuteSequence>
     <UI>

@@ -49,13 +49,13 @@ namespace WGSplit
             finally { pin.Free(); Array.Clear(bytes, 0, bytes.Length); }
         }
 
-        static void SaveSession(Profile profile, string id)
+        static void SaveSession(string config, string id)
         {
             var acl = new FileSecurity();
             acl.SetAccessRuleProtection(true, false);
             var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
             acl.AddAccessRule(new FileSystemAccessRule(system, FileSystemRights.FullControl, AccessControlType.Allow));
-            byte[] data = Protect(Profile.Utf8.GetBytes(profile.Config));
+            byte[] data = Protect(Profile.Utf8.GetBytes(config));
             using (var file = new FileStream(Session, FileMode.CreateNew, FileSystemRights.FullControl,
                 FileShare.None, 4096, FileOptions.WriteThrough, acl))
                 file.Write(data, 0, data.Length);
@@ -94,7 +94,7 @@ namespace WGSplit
             }
         }
 
-        static bool ForeignTunnel()
+        public static bool ForeignTunnel()
         {
             var services = ServiceController.GetServices();
             try
@@ -117,6 +117,8 @@ namespace WGSplit
             catch { /* Missing statistics must not turn a running adapter into a connected peer. */ }
             return 0;
         }
+
+        public static bool Installed { get { bool present = File.Exists(WireGuard); return present; } }
 
         public static Status Inspect()
         {
@@ -160,52 +162,14 @@ namespace WGSplit
             File.Delete(Marker);
         }
 
-        public static Status Handle(Request request)
+        public static void Start(string config, string id)
         {
-            if (request == null || request.Version != 1) throw new InvalidDataException();
-            if (request.Command == "disconnect" || request.Command == "switch")
-            {
-                var current = Inspect();
-                if (current.Active && current.Id != request.ExpectedId)
-                {
-                    current.Error = "The active profile changed. Please try again.";
-                    return current;
-                }
-            }
-            if (request.Command == "disconnect") Stop();
-            else if (request.Command == "connect" || request.Command == "switch")
-            {
-                Guid id;
-                if (!Guid.TryParseExact(request.Id, "N", out id) || request.Config == null) throw new InvalidDataException();
-                Profile p = Profile.Parse(request.Config);
-                var state = Inspect();
-                if ((state.Active && request.Command != "switch") || !File.Exists(WireGuard)) return state;
-                if (ForeignTunnel())
-                {
-                    state.Error = "Another WireGuard tunnel is active. Disconnect it first. No network settings were changed.";
-                    return state;
-                }
-                Stop();
-                state = new Status();
-                try
-                {
-                    SaveSession(p, id.ToString("N"));
-                    Run(WireGuard, "/installtunnelservice \"" + Session + "\"", 18000, false);
-                    if (!Exists()) throw new IOException();
-                    Run(Path.Combine(Environment.SystemDirectory, "sc.exe"), "config " + Service + " start= demand", 5000, false);
-                    using (var controller = new ServiceController(Service))
-                        controller.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(12));
-                }
-                catch
-                {
-                    Stop();
-                    state.Error = "Could not start the tunnel. Check the endpoint, DNS and WireGuard log.";
-                    return state;
-                }
-            }
-            else if (request.Command != "status") throw new InvalidDataException();
-            var response = Inspect();
-            return response;
+            SaveSession(config, id);
+            Run(WireGuard, "/installtunnelservice \"" + Session + "\"", 18000, false);
+            if (!Exists()) throw new IOException();
+            Run(Path.Combine(Environment.SystemDirectory, "sc.exe"), "config " + Service + " start= demand", 5000, false);
+            using (var controller = new ServiceController(Service))
+                controller.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(12));
         }
     }
 }

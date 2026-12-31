@@ -88,6 +88,7 @@ namespace WGSplit
                 try
                 {
                     vault.Save(p);
+                    PolicyTests(p, vault);
                     Assert(vault.Load(p.Id).Config == p.Config, "Vault round trip");
                     Assert(!File.ReadAllText(vault.PathFor(p.Id)).Contains(key), "No clear text key");
                 }

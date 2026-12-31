@@ -17,6 +17,7 @@ namespace WGSplit
         {
             while (menu.Items.Count > 0) menu.Items[0].Dispose();
             menu.Items.Add("Status: " + headline).Enabled = false;
+            if (state.Routed) menu.Items.Add(RoutingPolicy.Label).Enabled = false;
             if (state.Active && selected != null)
                 menu.Items.Add("Addresses: " + selected.Addresses).Enabled = false;
             menu.Items.Add(new Forms.ToolStripSeparator());

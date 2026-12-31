@@ -10,14 +10,14 @@ try {
     }
     New-Item -ItemType Directory -Force -Path build,dist | Out-Null
     & ./tools/Icon.ps1 (Join-Path $PSScriptRoot 'build\WGSplit.ico')
-    $desktop = @('/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
+    $desktop = @('/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
         "/lib:$framework\WPF",'/r:PresentationCore.dll','/r:PresentationFramework.dll','/r:WindowsBase.dll',
         '/resource:src\Desktop\Main.xaml,Main.xaml')
     Invoke-Compiler /target:library /out:build\WGSplit.Core.dll src\Core\*.cs
-    Invoke-Compiler /target:exe /r:build\WGSplit.Core.dll /out:build\WGSplitBroker.exe /r:System.ServiceProcess.dll src\Service\*.cs
+    Invoke-Compiler /target:exe /r:build\WGSplit.Core.dll /out:build\WGSplitBroker.exe /r:System.ServiceProcess.dll /r:Microsoft.CSharp.dll src\Service\*.cs src\Service\Routing\*.cs
     Invoke-Compiler /target:winexe /r:build\WGSplit.Core.dll /out:build\WGSplit.exe /win32icon:build\WGSplit.ico /win32manifest:src\Desktop\app.manifest @desktop src\Desktop\*.cs
     if (!$SkipTests) {
-        Invoke-Compiler /target:exe /r:build\WGSplit.Core.dll /r:System.ServiceProcess.dll /out:build\WGSplit.Tests.exe /main:WGSplit.Tests @desktop src\Desktop\*.cs src\Service\*.cs tests\*.cs
+        Invoke-Compiler /target:exe /r:build\WGSplit.Core.dll /r:System.ServiceProcess.dll /out:build\WGSplit.Tests.exe /main:WGSplit.Tests @desktop src\Desktop\*.cs src\Service\*.cs src\Service\Routing\*.cs /r:Microsoft.CSharp.dll tests\*.cs
         & ./build\WGSplit.Tests.exe
         if ($LASTEXITCODE) { throw 'Tests failed.' }
     }

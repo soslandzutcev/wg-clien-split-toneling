@@ -21,8 +21,10 @@ namespace WGSplit
             {
                 if (input != null)
                 {
-                    tool.StandardInput.Write(input + "\n");
-                    tool.StandardInput.Close();
+                    byte[] bytes = System.Text.Encoding.ASCII.GetBytes(input);
+                    tool.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
+                    tool.StandardInput.BaseStream.Close();
+                    Array.Clear(bytes, 0, bytes.Length);
                 }
                 if (!tool.WaitForExit(15000))
                 {

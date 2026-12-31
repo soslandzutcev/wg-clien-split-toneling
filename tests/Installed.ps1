@@ -24,7 +24,9 @@ if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notm
 }
 Invoke-Msi '/i' $wg 'DO_NOT_LAUNCH=1'
 try {
-    Invoke-Msi '/i' $package
+    Invoke-Msi '/i' $package 'NOSTART=1'
+    if ((Get-Service WGSplitBroker).Status -ne 'Stopped') { throw 'NOSTART ignored' }
+    Start-Service WGSplitBroker
     try {
         if ((Get-Service WGSplitBroker).Status -ne 'Running') { throw 'Broker failed to start.' }
         $prefs = New-Item -Path "HKCU:\Software\WGSplit\Desktop" -Force

@@ -124,6 +124,17 @@
           <TextBlock Text="Settings" FontSize="26" FontWeight="SemiBold"/>
           <Border Style="{StaticResource Card}">
             <StackPanel>
+              <TextBlock Text="ROUTING FOR SELECTED PROFILE" Style="{StaticResource Label}"/>
+              <TextBlock Name="PolicySummary" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8"/>
+              <TextBlock Text="Load a server-country IPv4 CIDR CSV to send RU addresses and .ru domains directly, use WireGuard for the remaining IPv4 traffic and block external IPv6." Foreground="#526880" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Name="LoadRoutes" Content="Load RU routes…" Padding="10,8"/>
+                <Button Name="ClearRoutes" Content="Use profile routes" Padding="10,8" Margin="8,0,0,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
               <TextBlock Text="DESKTOP" Style="{StaticResource Label}"/>
               <CheckBox Name="AutoStart" Content="Launch at Windows sign-in"/>
               <CheckBox Name="Hidden" Content="Start in the system tray"/>
@@ -137,7 +148,7 @@
               <TextBlock Text="ABOUT THIS BUILD" Style="{StaticResource Label}"/>
               <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.1.0  ·  Windows x64  ·  WireGuardNT"/>
               <TextBlock Foreground="#526880" TextWrapping="Wrap" Text="Closing the app leaves the tunnel running until you disconnect or shut down Windows. Launching the app does not automatically connect."/>
-              <TextBlock Foreground="#526880" Margin="0,10,0,0" TextWrapping="Wrap" Text="One IPv4 peer per profile. Routing follows AllowedIPs. No additional kill switch or IPv6 filtering is provided by WG Split."/>
+              <TextBlock Foreground="#526880" Margin="0,10,0,0" TextWrapping="Wrap" Text="One IPv4 peer per profile. Domain routing relies on the managed DNS resolver. Encrypted DNS and shared IPs can change the result. No independent kill switch."/>
               <Button Name="Website" Content="Get WireGuard for Windows  ↗" HorizontalAlignment="Left" Margin="0,16,0,0"/>
             </StackPanel>
           </Border>

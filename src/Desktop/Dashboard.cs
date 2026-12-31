@@ -63,6 +63,12 @@ namespace WGSplit
             string note = p == null ? "Import a WireGuard client file with one IPv4 peer." :
                 p.Full ? "Full IPv4 tunnel  ·  Routes are defined by the profile." :
                 "Split routes  ·  Other traffic, including IPv6, may go outside the VPN.";
+            bool routed = active ? state.Routed : p != null && p.Direct != null;
+            if (routed) note = "Direct: RU IPv4 + .ru   ·   VPN: other IPv4   ·   Block: IPv6";
+            Find<TextBlock>("PolicySummary").Text = p == null ? "Select a profile first" :
+                p.Name + "  ·  " + (routed ? RoutingPolicy.Label : "Profile routes");
+            Find<Button>("LoadRoutes").IsEnabled = !busy && !active && p != null;
+            Find<Button>("ClearRoutes").IsEnabled = !busy && !active && routed;
             if (state.State == "on")
             {
                 title = "Tunnel active";

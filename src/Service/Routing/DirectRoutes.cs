@@ -1,0 +1,227 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace WGSplit
+{
+    // IPv4 subset of SOCKADDR_INET and MIB_IPFORWARD_ROW2 in the Windows x64 ABI.
+    internal sealed class DirectRoutes : IDisposable
+    {
+        [StructLayout(LayoutKind.Explicit, Size = 28)]
+        struct SocketAddress
+        {
+            [FieldOffset(0)] public ushort Family;
+            [FieldOffset(4)] public uint Address;
+        }
+        [StructLayout(LayoutKind.Explicit, Size = 104)]
+        struct Row
+        {
+            [FieldOffset(0)] public ulong Luid;
+            [FieldOffset(8)] public uint Index;
+            [FieldOffset(12)] public SocketAddress Destination;
+            [FieldOffset(40)] public byte Length;
+            [FieldOffset(44)] public SocketAddress Next;
+            [FieldOffset(72)] public byte SiteLength;
+            [FieldOffset(76)] public uint Valid;
+            [FieldOffset(80)] public uint Preferred;
+            [FieldOffset(84)] public uint Metric;
+            [FieldOffset(88)] public uint Protocol;
+            [FieldOffset(95)] public byte Immortal;
+        }
+
+        [DllImport("iphlpapi.dll")] static extern void InitializeIpForwardEntry(out Row row);
+        [DllImport("iphlpapi.dll")] static extern uint GetIpForwardEntry2(ref Row row);
+        [DllImport("iphlpapi.dll")] static extern uint CreateIpForwardEntry2(ref Row row);
+        [DllImport("iphlpapi.dll")] static extern uint DeleteIpForwardEntry2(ref Row row);
+        [DllImport("iphlpapi.dll")] static extern uint GetBestInterface(uint address, out uint index);
+        [DllImport("iphlpapi.dll")] static extern uint GetBestRoute2(IntPtr luid, uint index, IntPtr source,
+            ref SocketAddress dest, uint options, out Row row, out SocketAddress preferred);
+
+        const uint Metric = 347;
+        static readonly string Journal = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "direct-routes.bin");
+        readonly Dictionary<uint, DateTime> hosts = new Dictionary<uint, DateTime>();
+        readonly RoutingPolicy policy;
+        readonly Row gateway;
+        readonly object changes = new object();
+        Timer expiry;
+        bool closed;
+
+        static Row Make(ulong luid, uint next, uint address, byte length)
+        {
+            Row row;
+            InitializeIpForwardEntry(out row);
+            row.Luid = luid;
+            row.Destination = new SocketAddress { Family = 2, Address = address };
+            row.Next = new SocketAddress { Family = 2, Address = next };
+            row.Length = row.SiteLength = length;
+            row.Metric = Metric;
+            row.Protocol = 3;
+            return row;
+        }
+
+        public DirectRoutes(RoutingPolicy policy)
+        {
+            this.policy = policy;
+            var dest = new SocketAddress { Family = 2, Address = BitConverter.ToUInt32(policy.Resolvers[0].GetAddressBytes(), 0) };
+            uint index;
+            SocketAddress source;
+            if (GetBestInterface(dest.Address, out index) != 0 ||
+                GetBestRoute2(IntPtr.Zero, index, IntPtr.Zero, ref dest, 0, out gateway, out source) != 0 ||
+                gateway.Next.Address == 0 || gateway.Length != 0)
+                throw new IOException("No direct default gateway.");
+            var physical = NetworkInterface.GetAllNetworkInterfaces().Any(n =>
+                n.OperationalStatus == OperationalStatus.Up && n.Supports(NetworkInterfaceComponent.IPv4) &&
+                (n.NetworkInterfaceType == NetworkInterfaceType.Ethernet || n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) &&
+                n.GetIPProperties().GetIPv4Properties().Index == index);
+            if (!physical) throw new IOException("A Wi-Fi or Ethernet gateway is required.");
+        }
+
+        internal static bool UsesTunnel(IPAddress ip)
+        {
+            uint index;
+            if (GetBestInterface(BitConverter.ToUInt32(ip.GetAddressBytes(), 0), out index) != 0)
+                throw new IOException("Unable to resolve route.");
+            bool matches = NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == Tunnel.Name
+                && n.GetIPProperties().GetIPv4Properties().Index == index);
+            return matches;
+        }
+
+        uint tunnelIndex;
+        public bool DnsThroughTunnel()
+        {
+            if (tunnelIndex == 0)
+            {
+                var nic = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n => n.Name == Tunnel.Name
+                    && n.Supports(NetworkInterfaceComponent.IPv4));
+                if (nic == null) return false;
+                tunnelIndex = (uint)nic.GetIPProperties().GetIPv4Properties().Index;
+            }
+            foreach (var ip in policy.Resolvers)
+            {
+                uint index;
+                if (GetBestInterface(BitConverter.ToUInt32(ip.GetAddressBytes(), 0), out index) != 0
+                    || index != tunnelIndex) return false;
+            }
+            return true;
+        }
+
+        public bool IsAvailable()
+        {
+            var row = gateway;
+            bool available = GetIpForwardEntry2(ref row) == 0 && DnsThroughTunnel();
+            return available;
+        }
+
+        public void Stage()
+        {
+            using (var file = new FileStream(Journal, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new BinaryWriter(file))
+            {
+                writer.Write(gateway.Luid);
+                writer.Write(gateway.Next.Address);
+                foreach (var prefix in policy.Direct)
+                {
+                    uint addr = unchecked((uint)IPAddress.HostToNetworkOrder((int)prefix.Network));
+                    var row = Make(gateway.Luid, gateway.Next.Address, addr, prefix.Length);
+                    uint error = CreateIpForwardEntry2(ref row);
+                    if (error == 5010) continue; // An existing route belongs to its original owner.
+                    if (error != 0) throw new IOException("Could not stage an IPv4 route.");
+                    writer.Write(addr);
+                    writer.Write(prefix.Length);
+                    if (file.Position % 320 < 5) writer.Flush();
+                }
+                writer.Flush();
+                file.Flush(true);
+            }
+            expiry = new Timer(Expire, null, 1000, 1000);
+        }
+
+        static bool Remove(Row row)
+        {
+            uint result = GetIpForwardEntry2(ref row);
+            if (result == 1168 || result == 2) return true;
+            if (result != 0) return false;
+            if (row.Metric != Metric || row.Protocol != 3) return true;
+            result = DeleteIpForwardEntry2(ref row);
+            bool removed = result == 0 || result == 1168;
+            return removed;
+        }
+
+        public static void Recover()
+        {
+            if (!File.Exists(Journal)) return;
+            bool failed = false;
+            using (var reader = new BinaryReader(File.OpenRead(Journal)))
+            {
+                if (reader.BaseStream.Length >= 12)
+                {
+                    ulong luid = reader.ReadUInt64();
+                    uint next = reader.ReadUInt32();
+                    while (reader.BaseStream.Position + 5 <= reader.BaseStream.Length)
+                    {
+                        var row = Make(luid, next, reader.ReadUInt32(), reader.ReadByte());
+                        if (!Remove(row)) failed = true;
+                    }
+                }
+            }
+            if (failed) throw new IOException("Direct route cleanup incomplete.");
+            File.Delete(Journal);
+        }
+
+        public void BeforeAnswer(IPAddress ip, int seconds, bool direct)
+        {
+            if (policy.IsDirect(ip) || !RoutingPolicy.Public(ip) || policy.Resolvers.Contains(ip)) return;
+            uint address = BitConverter.ToUInt32(ip.GetAddressBytes(), 0);
+            lock (changes)
+            {
+                if (closed) throw new IOException();
+                // For shared addresses the VPN path takes priority over an ambiguous exception.
+                if (!direct)
+                {
+                    if (hosts.ContainsKey(address)) Drop(address);
+                    return;
+                }
+                if (!hosts.ContainsKey(address))
+                {
+                    if (hosts.Count >= 2048) throw new IOException();
+                    var row = Make(gateway.Luid, gateway.Next.Address, address, 32);
+                    row.Valid = row.Preferred = 3600;
+                    row.Immortal = 0;
+                    if (CreateIpForwardEntry2(ref row) != 0) throw new IOException();
+                }
+                hosts[address] = DateTime.UtcNow.AddSeconds(Math.Min(3600, Math.Max(1, seconds)));
+            }
+        }
+
+        void Drop(uint ip)
+        {
+            if (Remove(Make(gateway.Luid, gateway.Next.Address, ip, 32))) hosts.Remove(ip);
+        }
+
+        void Expire(object unused)
+        {
+            lock (changes)
+            {
+                if (closed) return;
+                foreach (var ip in hosts.Where(h => h.Value <= DateTime.UtcNow).Select(h => h.Key).ToArray())
+                    Drop(ip);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (changes)
+            {
+                closed = true;
+                if (expiry != null) expiry.Dispose();
+                foreach (uint ip in hosts.Keys.ToArray()) Drop(ip);
+                Recover();
+            }
+        }
+    }
+}

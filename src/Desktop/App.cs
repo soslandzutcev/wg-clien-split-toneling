@@ -56,7 +56,10 @@ namespace WGSplit
         void Start()
         {
             LoadSettings();
+            StartBrokerIfNeeded();
             SetupTray();
+            view.Find<Button>("LoadRoutes").Click += delegate { SetRouting(true); };
+            view.Find<Button>("ClearRoutes").Click += delegate { SetRouting(false); };
             view.Power.Click += delegate { Toggle(); };
             view.Import.Click += delegate { Import(); };
             view.Remove.Click += delegate { Remove(); };
@@ -159,6 +162,7 @@ namespace WGSplit
                 if (target == null) { timer.Start(); return; }
                 req.Id = target.Id.ToString("N");
                 req.Config = target.Config;
+                req.Direct = target.Direct;
                 pending = command == "switch" ? "Switching tunnel" : "Connecting";
             }
             if (command == "disconnect") pending = "Disconnecting";

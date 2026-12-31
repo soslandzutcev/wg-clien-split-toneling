@@ -40,6 +40,7 @@ namespace WGSplit
             var stopped = Protocol.Send(new Request { Command = "disconnect", ExpectedId = request.Id });
             Assert(stopped.State == "off", "Disconnect failed. " + stopped.Error);
             Console.WriteLine("Switch and disconnect verified.");
+            InstalledPolicyTests(config);
             request.Command = "connect";
             Assert(Protocol.Send(request).Active, "Could not reconnect before uninstall.");
         }

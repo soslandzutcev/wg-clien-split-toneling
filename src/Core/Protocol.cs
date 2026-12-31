@@ -13,20 +13,21 @@ namespace WGSplit
         public int Version = 1;
         public string Command, ExpectedId;
         public string Id;
-        public string Config;
+        public string Config, Direct;
     }
 
     public sealed class Status
     {
         public string State = "off", Id = "", Error = "";
         public long Handshake;
+        public bool Routed;
         public bool Active { get { bool active = State == "on" || State == "pending" || State == "failed"; return active; } }
     }
 
     internal static class Protocol
     {
         public const string Service = "WGSplitBroker", Pipe = "WGSplit.Broker.v1";
-        const int MaxFrame = 256 * 1024;
+        const int MaxFrame = 1024 * 1024;
 
         public static void Write<T>(Stream stream, T value)
         {
@@ -100,7 +101,7 @@ namespace WGSplit
                         throw new UnauthorizedAccessException();
                 }
                 Write(client, request);
-                Status status = Read<Status>(client, 60000);
+                Status status = Read<Status>(client, 180000);
                 client.WriteByte(1);
                 return status;
             }
