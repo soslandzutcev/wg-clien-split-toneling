@@ -3,6 +3,7 @@ name: Windows client
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -26,10 +27,49 @@ jobs:
         env:
           WG_TEST_ENV: ${{ runner.environment }}
         run: .\tests\Installed.ps1
+      - name: Calculate installer checksum
+        run: |
+          $hash = (Get-FileHash dist\WGSplit-x64.msi -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  WGSplit-x64.msi" | Set-Content dist\WGSplit-x64.msi.sha256 -Encoding ASCII
       - name: Upload Windows x64 installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: WG-Split-Windows-x64
-          path: dist/WGSplit-x64.msi
+          path: |
+            dist/WGSplit-x64.msi
+            dist/WGSplit-x64.msi.sha256
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: WG-Split-Windows-x64
+      - name: Verify and publish the tested installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          tr -d '\r' < WGSplit-x64.msi.sha256 | sha256sum --check -
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          cat > notes.md <<'NOTES'
+          Download **WGSplit-x64.msi** for Windows 10 or 11 x64. Install [WireGuard for Windows](https://www.wireguard.com/install/) first. The MSI is unsigned.
+
+          Import an IPv4 client profile with one peer and use the system tray to connect, switch or disconnect. Routes follow AllowedIPs. WG Split does not add a separate kill switch or IPv6 filter.
+
+          To verify the download, compare the SHA-256 file with the output of `Get-FileHash .\WGSplit-x64.msi` in PowerShell.
+          NOTES
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "WG Split $TAG" --notes-file notes.md "${flags[@]}" \
+            WGSplit-x64.msi WGSplit-x64.msi.sha256

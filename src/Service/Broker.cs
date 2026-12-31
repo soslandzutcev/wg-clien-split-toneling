@@ -42,9 +42,11 @@ namespace WGSplit
         {
             while (!stopping)
             {
+                bool connected = false;
                 try
                 {
                     pipe.WaitForConnection();
+                    connected = true;
                     Request request = Protocol.Read<Request>(pipe, 3000);
                     Status answer;
                     lock (changes)
@@ -62,7 +64,7 @@ namespace WGSplit
                 catch { if (!stopping) Thread.Sleep(100); }
                 finally
                 {
-                    try { if (pipe.IsConnected) pipe.Disconnect(); }
+                    try { if (connected) pipe.Disconnect(); }
                     catch (IOException) {}
                     catch (ObjectDisposedException) {}
                 }
