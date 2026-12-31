@@ -38,7 +38,7 @@ The compact window shows received (↓) and sent (↑) bytes for the current VPN
 
 The visible window updates once per second while connected. The service keeps totals in memory even when the desktop app closes. It saves changed totals approximately hourly, near local midnight and at session end. A crash can lose the latest interval. Traffic around midnight is attributed to the day of the sample. Tracking starts with v0.4.0.
 
-Each profile has one DPAPI-protected record under `HKLM\SOFTWARE\WGSplit\Usage`. Removing a profile clears its record. Reimporting creates a new profile with zero totals.
+Each profile has one DPAPI-protected record scoped to the installing account under `HKLM\SOFTWARE\WGSplit\Usage`. Removing a profile clears its record. Reimporting creates a new profile with zero totals.
 
 ### System tray
 

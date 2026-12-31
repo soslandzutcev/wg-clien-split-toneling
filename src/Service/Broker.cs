@@ -28,6 +28,7 @@ namespace WGSplit
         {
             traffic.Recover();
             var owner = new SecurityIdentifier((string)Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WGSplit", "Owner", null));
+            TrafficMeter.StorePath = @"SOFTWARE\WGSplit\Usage\" + owner.Value;
             var acl = new PipeSecurity();
             acl.SetAccessRuleProtection(true, false);
             acl.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null),

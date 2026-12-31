@@ -8,7 +8,8 @@ namespace WGSplit
     // One cached profile. All calls are serialized by the broker, including the checkpoint timer.
     internal sealed class TrafficMeter
     {
-        const string Path = @"SOFTWARE\WGSplit\Usage";
+        // Bind the store to the account authorized on the broker pipe, even after an MSI reinstall.
+        public static string StorePath { private get; set; }
         readonly Traffic totals;
         DateTime day;
         long lastRx, lastTx;
@@ -22,7 +23,7 @@ namespace WGSplit
 
         public static TrafficMeter Load(string id)
         {
-            using (var key = Registry.LocalMachine.OpenSubKey(Path))
+            using (var key = Registry.LocalMachine.OpenSubKey(StorePath))
             {
                 object value = key == null ? null : key.GetValue(id);
                 var meter = value == null ? new TrafficMeter(id, DateTime.Today) : Decode(id, (byte[])value);
@@ -32,7 +33,7 @@ namespace WGSplit
 
         public static void Remove(string id)
         {
-            using (var key = Registry.LocalMachine.OpenSubKey(Path, true))
+            using (var key = Registry.LocalMachine.OpenSubKey(StorePath, true))
                 if (key != null) key.DeleteValue(id, false);
         }
 
@@ -78,7 +79,7 @@ namespace WGSplit
             if (!dirty) return;
             try
             {
-                using (var key = Registry.LocalMachine.CreateSubKey(Path))
+                using (var key = Registry.LocalMachine.CreateSubKey(StorePath))
                     key.SetValue(totals.ProfileId, Encode(), RegistryValueKind.Binary);
                 dirty = totals.SaveFailed = false;
             }

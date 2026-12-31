@@ -9,12 +9,13 @@ namespace WGSplit
         TrafficMeter meter;
         string cachedId;
         Timer checkpoint;
+        const int Hour = 60 * 60 * 1000;
 
         internal static int Delay(DateTime local)
         {
             // Take a sample just before the local date changes, including when the UI is closed.
             double untilBoundary = (local.Date.AddDays(1) - local).TotalMilliseconds - 500;
-            int delay = untilBoundary < 1000 ? 3600000 : (int)Math.Min(3600000, untilBoundary);
+            int delay = untilBoundary < 1000 ? Hour : (int)Math.Min(Hour, untilBoundary);
             return delay;
         }
 
@@ -40,6 +41,7 @@ namespace WGSplit
             checkpoint = null;
             SaveSession();
             if (meter != null) meter.ResetSession();
+            else cachedId = null;
         }
 
         void SaveSession()
@@ -63,8 +65,14 @@ namespace WGSplit
                     cachedId = key;
                 }
                 // Failed storage must never interrupt a tunnel or overwrite unreadable statistics.
-                catch (Exception) { return; }
+                catch (Exception)
+                {
+                    // Avoid repeated registry reads on every UI tick. Retry on the next session.
+                    meter = null;
+                    cachedId = key;
+                }
             }
+            if (meter == null) return;
             if (status.State != "failed") meter.Read(DateTime.Today, status.Received, status.Sent);
             status.Usage = meter.Snapshot();
         }
