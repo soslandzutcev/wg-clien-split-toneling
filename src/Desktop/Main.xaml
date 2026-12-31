@@ -242,7 +242,7 @@
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Text="ABOUT THIS BUILD" Style="{StaticResource Label}"/>
-              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.3.1  ·  Windows x64  ·  WireGuardNT"/>
+              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.3.2  ·  Windows x64  ·  WireGuardNT"/>
               <TextBlock Foreground="#75646B" TextWrapping="Wrap" Text="Closing the app leaves the tunnel running until you disconnect or shut down Windows. Launching the app does not automatically connect."/>
               <TextBlock Foreground="#75646B" Margin="0,10,0,0" TextWrapping="Wrap" Text="One IPv4 peer per profile. Domain routing relies on the managed DNS resolver. Encrypted DNS and shared IPs can change the result. No independent kill switch."/>
               <Button Name="Website" Content="Project releases  ↗" HorizontalAlignment="Left" Margin="0,16,0,0"/>

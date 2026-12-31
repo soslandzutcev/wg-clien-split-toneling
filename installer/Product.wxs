@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="WG Split" Language="1033" Version="0.3.1" Manufacturer="WG Split"
+  <Product Id="*" Name="WG Split" Language="1033" Version="0.3.2" Manufacturer="WG Split"
            UpgradeCode="8D730E30-74D6-4D01-9DC5-D38DE7138740">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of WG Split is already installed."/>
@@ -22,6 +22,7 @@
             </File>
           </Component>
           <Component Id="Core" Guid="7C1A1969-5485-4EC3-A1D7-6E502CF507A9" Win64="yes">
+            <File Id="License" Source="LICENSE" Name="WG-Split-LICENSE.txt"/>
             <File Id="Library" Source="build\WGSplit.Core.dll" KeyPath="yes"/>
           </Component>
           <Component Id="WireGuardNT" Guid="F34AAE97-41FF-49AB-9055-1234A9F299FB" Win64="yes">
@@ -48,6 +49,11 @@
     </Feature>
     <CustomAction Id="ClearStartup" FileKey="DesktopExe" ExeCommand="--remove-startup" Execute="immediate" Return="ignore"/>
     <Property Id="NOSTART" Secure="yes"/>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1"/>
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch WG Split"
+                 Before="CostFinalize" Sequence="ui">NOT Installed AND NOT NOSTART</SetProperty>
+    <CustomAction Id="LaunchDesktop" FileKey="DesktopExe" ExeCommand="" Execute="immediate"
+                  Impersonate="yes" Return="asyncNoWait"/>
     <InstallExecuteSequence>
       <StartServices>NOT NOSTART</StartServices>
       <Custom Action="ClearStartup" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
@@ -56,6 +62,9 @@
     <WixVariable Id="WixUIBannerBmp" Value="build\Banner.bmp"/>
     <UI>
       <UIRef Id="WixUI_InstallDir"/>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchDesktop" Order="1">
+        WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed AND NOT NOSTART AND NOT REMOVE
+      </Publish>
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="10">NOT Installed</Publish>
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="10">NOT Installed</Publish>
     </UI>

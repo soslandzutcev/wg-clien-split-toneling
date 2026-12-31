@@ -13,7 +13,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      signed: ${{ steps.verify.outputs.signed }}
     defaults:
       run:
         shell: powershell
@@ -23,8 +28,44 @@ jobs:
           persist-credentials: false
       - name: Compile, test and package
         run: .\build.ps1
+      - name: Upload MSI for SignPath
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ENABLED == 'true'
+        id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: WG-Split-signing-input
+          path: dist/WGSplit-x64.msi
+          if-no-files-found: error
+          retention-days: 1
+      - name: Request deep signing of WG Split and the MSI
+        if: steps.unsigned.outcome == 'success'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+      - name: Verify the signed MSI before installation
+        id: verify
+        if: steps.unsigned.outcome == 'success'
+        env:
+          EXPECTED_PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+        run: |
+          $signature = Get-AuthenticodeSignature -FilePath signed\WGSplit-x64.msi
+          if (!$env:EXPECTED_PUBLISHER -or $signature.Status -ne 'Valid' -or
+              $signature.SignerCertificate.Subject -ne $env:EXPECTED_PUBLISHER -or !$signature.TimeStamperCertificate) {
+              throw 'Invalid MSI signature, timestamp or publisher.'
+          }
+          Copy-Item signed\WGSplit-x64.msi dist\WGSplit-x64.msi -Force
+          "signed=true" >> $env:GITHUB_OUTPUT
       - name: Test installation and tunnel lifecycle
         env:
+          REQUIRE_SIGNATURE: ${{ steps.verify.outputs.signed }}
           WG_TEST_ENV: ${{ runner.environment }}
         run: .\tests\Installed.ps1
       - name: Calculate installer checksum
@@ -57,6 +98,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          SIGNED: ${{ needs.build.outputs.signed }}
+          REQUIRE_SIGNATURE: ${{ vars.SIGNPATH_ENABLED }}
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
@@ -64,10 +107,19 @@ jobs:
           installer="WGSplit-${TAG}-x64.msi"
           mv WGSplit-x64.msi "$installer"
           sha256sum "$installer" > "$installer.sha256"
+          signing="The MSI is unsigned."
+          if [[ "$SIGNED" == true ]]; then
+            signing="The MSI and WG Split binaries are digitally signed."
+          elif [[ "$REQUIRE_SIGNATURE" == true ]]; then
+            echo "Missing verified signature" >&2
+            exit 1
+          fi
           flags=()
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           cat > notes.md <<'NOTES'
-          Download **INSTALLER_NAME** for Windows 10 or 11 x64. WireGuardNT is included. No separate WireGuard installation is required. The MSI is unsigned.
+          Download **INSTALLER_NAME** for Windows 10 or 11 x64. WireGuardNT is included. No separate WireGuard installation is required. SIGNING_STATUS [Code signing policy](https://github.com/soslandzutcev/wg-clien-split-toneling#code-signing-policy)
+
+          Leave **Launch WG Split** checked to start the app after installation. This does not connect the VPN.
 
           Select a tray profile to connect or switch immediately. Select the checked profile to disconnect. Traffic may use the regular network during a switch. Import a file or choose **Add manually** while connected to save another profile without switching.
 
@@ -75,7 +127,7 @@ jobs:
 
           To verify the download, compare the SHA-256 file with the output of `Get-FileHash .\INSTALLER_NAME` in PowerShell.
           NOTES
-          sed -i "s/INSTALLER_NAME/$installer/g" notes.md
+          sed -i "s/INSTALLER_NAME/$installer/g; s/SIGNING_STATUS/$signing/g" notes.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "WG Split $TAG" --notes-file notes.md "${flags[@]}" \
             "$installer" "$installer.sha256"

@@ -11,9 +11,9 @@ Manage profiles from the desktop or system tray. Windows selects the outgoing in
 ## Install
 
 1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
-2. Download the versioned Windows installer (for example, `WGSplit-v0.3.1-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
-3. The MSI is unsigned. Compare the output of `Get-FileHash .\WGSplit-v0.3.1-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
-4. Run the downloaded MSI and approve installation of **WG Split Service**. Open **WG Split** from the Start menu using the Windows account that installed it.
+2. Download the versioned Windows installer (for example, `WGSplit-v0.3.2-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.3.2-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
+4. Run the downloaded MSI and approve installation of **WG Split Service**. Leave **Launch WG Split** checked and click **Finish** to start the app, or clear it and open the app later from the Start menu. Launching the app does not connect a VPN. Silent installation does not launch the desktop app.
 
 ## Connect a profile
 
@@ -92,6 +92,20 @@ The script compiles the desktop client, service and shared library, runs local t
 ### Publishing builds
 
 The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64**. Only a version tag triggers publication to GitHub Releases after the Windows checks pass. Use a tag such as `v0.2.0-preview.1` for a pre-release or `v0.2.0` for a stable release. The release job verifies the checksum and publishes the tested installer as `WGSplit-<tag>-x64.msi` alongside a matching `.msi.sha256` file without rebuilding it.
+
+## Code signing policy
+
+Current releases through v0.3.2 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
+
+The repository owner [soslandzutcev](https://github.com/soslandzutcev) maintains the code, reviews contributions and is responsible for approving signing requests. The [setup guide](installer/Signing.md) describes the approval and signature checks.
+
+### Privacy
+
+WG Split does not collect usage analytics. Connecting sends traffic according to the selected routes and uses the configured VPN peer and DNS resolvers. Windows may resolve the endpoint hostname before connection. Country lookup is local. Profiles and private keys must stay out of build artifacts and signing requests.
+
+## License
+
+WG Split source code is available under the [MIT License](LICENSE). The prebuilt WireGuardNT library retains its own license bundled in the MSI. The [country dataset](https://github.com/sapics/ip-location-db/tree/3d58ec6a6d9ce765dc7bb017f8e5d655232f4c3a/server-country) is distributed under [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1.0/).
 
 ## Project layout
 

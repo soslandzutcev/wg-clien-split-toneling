@@ -20,6 +20,17 @@ Invoke-Msi '/i' $package 'NOSTART=1'
 try {
     if (!(Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") -or (Test-Path "$env:ProgramFiles\WireGuard\wireguard.exe")) { throw 'Standalone install failed.' }
     if ((Get-Service WGSplitBroker).Status -ne 'Stopped') { throw 'NOSTART ignored' }
+    if (Get-Process -Name WGSplit -ErrorAction SilentlyContinue) { throw 'Silent installation launched the desktop app.' }
+    if ($env:REQUIRE_SIGNATURE -eq 'true') {
+        $publisher = (Get-AuthenticodeSignature $package).SignerCertificate.Thumbprint
+        foreach ($file in 'WGSplit.exe','WGSplitBroker.exe','WGSplit.Core.dll') {
+            $signature = Get-AuthenticodeSignature "$env:ProgramFiles\WGSplit\$file"
+            if (!$publisher -or $signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or
+                $signature.SignerCertificate.Thumbprint -ne $publisher) { throw "Invalid signature on $file" }
+        }
+        $driver = Get-FileHash "$env:ProgramFiles\WGSplit\wireguard.dll"
+        if ($driver.Hash -ne (Get-FileHash build\wireguard.dll).Hash) { throw 'WireGuardNT changed during signing.' }
+    }
     Start-Service WGSplitBroker
     if ((Get-Service WGSplitBroker).Status -ne 'Running') { throw 'Broker failed to start.' }
     $prefs = New-Item -Path "HKCU:\Software\WGSplit\Desktop" -Force
