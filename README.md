@@ -1,8 +1,10 @@
-# WG Split
+# WG Split — WireGuard client for Windows
 
 [![Windows build](https://github.com/soslandzutcev/wg-clien-split-toneling/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/soslandzutcev/wg-clien-split-toneling/actions/workflows/windows.yml)
 
-WG Split is a Windows traffic manager. Windows selects the outgoing interface before traffic reaches [WireGuard](https://www.wireguard.com/). Manage saved profiles from the desktop or system tray. WireGuard for Windows handles the VPN path.
+WG Split is a [WireGuard](https://www.wireguard.com/) VPN client for Windows with **country-based split tunneling**. Search for a country, choose **Direct** or **VPN**, and set a default route for destinations that match no rule. Country rules use an offline GeoIP database.
+
+Manage profiles from the desktop or system tray. Windows selects the outgoing interface before traffic reaches the tunnel. WireGuard for Windows handles the VPN connection.
 
 **Preview for Windows 10 and 11 x64.** Each profile supports one IPv4 peer. One tunnel can run at a time. Choose between the routes in your profile and country rules for direct and VPN traffic. There is no independent kill switch.
 
