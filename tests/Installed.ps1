@@ -18,8 +18,8 @@ function Invoke-Msi([string]$Operation, [string]$Path, [string]$Options) {
 $package = (Resolve-Path 'dist\WGSplit-x64.msi').Path
 Invoke-Msi '/i' $package 'NOSTART=1'
 try {
-    if ($env:GITHUB_REF_TYPE -eq 'tag') {
-        $expected = ($env:GITHUB_REF_NAME -split '-',2)[0].Substring(1)
+    if ($env:BUILD_TAG) {
+        $expected = ($env:BUILD_TAG -split '-',2)[0].Substring(1)
         $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
         $database = $windowsInstaller.OpenDatabase($package, 0)
         $query = $database.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductVersion'")
@@ -83,7 +83,7 @@ if (Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") { throw 'Driver library
 if (Get-NetAdapter -Name 'WGSplit-781EC610' -ErrorAction SilentlyContinue) { throw 'Tunnel adapter was left behind.' }
 
 # Upgrade from the first release with in-app updates. Only run on the upstream release runner.
-if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REPOSITORY_ID -eq '1519400590') {
+if ($env:GITHUB_EVENT_NAME -in 'push','workflow_dispatch' -and $env:GITHUB_REPOSITORY_ID -eq '1519400590') {
     $old = Join-Path $env:RUNNER_TEMP 'WGSplit-v0.5.0-x64.msi'
     $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.5.0/WGSplit-v0.5.0-x64.msi"
     Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $old

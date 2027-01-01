@@ -99,14 +99,9 @@ Choose **Show details → Remove** to delete a saved profile and its traffic tot
 
 ## Publish a release
 
-Commit and push your changes to `main` first. From a clean checkout on `main`, use Windows PowerShell:
+Push your changes to `main`. Open [Actions → Windows client](https://github.com/soslandzutcev/wg-clien-split-toneling/actions/workflows/windows.yml) and choose **Run workflow** on **main**. Select **patch**, **minor** or **major**. Check **Publish to GitHub Releases after tests** to publish, or leave it unchecked to preview the version and test the installer without creating a tag.
 
-```powershell
-.\release.cmd patch -WhatIf
-.\release.cmd patch
-```
-
-The first command previews the next stable tag. The second pushes that tag to origin and starts the release workflow. Use `minor` or `major` to reset the lower components to zero. The script reads stable tags on origin and never commits files or replaces existing tags.
+GitHub calculates the next version from the highest stable tag. After tests pass, the release job creates a tag on the tested commit and publishes the MSI and SHA-256 checksum. Existing tags cannot be overwritten.
 
 A tag push also works directly. The tag supplies the numeric version for the desktop app, service, core library, manifest and MSI. Settings reads the assembly version. The runner checks installed versions against the tag before publication. Prerelease suffixes only affect the release name and channel. Use a distinct numeric version for each installable upgrade.
 
@@ -126,7 +121,7 @@ The script compiles the desktop client, service and shared library, runs local t
 
 ### Publishing builds
 
-The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64**. Only a version tag triggers publication to GitHub Releases after the Windows checks pass. Use a tag such as `v0.2.0-preview.1` for a pre-release or `v0.2.0` for a stable release. The release job verifies the checksum and publishes the tested installer as `WGSplit-<tag>-x64.msi` alongside a matching `.msi.sha256` file without rebuilding it.
+The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64**. Publication requires a manual run with publishing enabled or a version tag push. Use a tag such as `v0.2.0-preview.1` for a pre-release or `v0.2.0` for a stable release. The release job verifies the checksum and publishes the tested installer as `WGSplit-<tag>-x64.msi` alongside a matching `.msi.sha256` file without rebuilding it.
 
 ## Code signing policy
 

@@ -6,6 +6,17 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+        required: true
+      publish:
+        description: Publish to GitHub Releases after tests
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +29,7 @@ jobs:
       contents: read
       actions: read
     outputs:
+      tag: ${{ steps.package.outputs.tag }}
       signed: ${{ steps.verify.outputs.signed }}
     defaults:
       run:
@@ -28,11 +40,37 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Compile, test and package
+        id: package
+        env:
+          BUMP: ${{ inputs.bump }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') { .\build.ps1 -Tag $env:GITHUB_REF_NAME }
-          else { .\build.ps1 }
+          $tag = ''
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+              if ($env:GITHUB_REF -ne 'refs/heads/main') { throw 'Select main for release builds.' }
+              $Tags = git tag --list 'v*'
+              if ($LASTEXITCODE) { throw 'Cannot read release tags.' }
+              $Bump = $env:BUMP
+              $versions = foreach ($ref in $Tags) {
+                  if ($ref -cmatch '^v(\d+\.\d+\.\d+)$') { [version]$Matches[1] }
+              }
+              $last = $versions | Sort-Object -Descending | Select-Object -First 1
+              if (!$last) { throw 'No stable version tags on origin.' }
+              switch ($Bump) {
+                  patch { $next = [version]::new($last.Major,$last.Minor,($last.Build + 1)) }
+                  minor { $next = [version]::new($last.Major,($last.Minor + 1),0) }
+                  major { $next = [version]::new(($last.Major + 1),0,0) }
+              }
+              $tag = "v$next"
+              Write-Host "Selected $tag from $last"
+              "Release candidate: $tag (publish: $env:PUBLISH)" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          } elseif ($env:GITHUB_REF_TYPE -eq 'tag') {
+              $tag = $env:GITHUB_REF_NAME
+          }
+          if ($tag) { .\build.ps1 -Tag $tag } else { .\build.ps1 }
+          "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
       - name: Upload MSI for SignPath
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ENABLED == 'true'
+        if: steps.package.outputs.tag != '' && (github.event_name == 'push' || inputs.publish) && vars.SIGNPATH_ENABLED == 'true'
         id: unsigned
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -68,6 +106,7 @@ jobs:
           "signed=true" >> $env:GITHUB_OUTPUT
       - name: Test installation and tunnel lifecycle
         env:
+          BUILD_TAG: ${{ steps.package.outputs.tag }}
           REQUIRE_SIGNATURE: ${{ steps.verify.outputs.signed }}
           WG_TEST_ENV: ${{ runner.environment }}
         run: .\tests\Installed.ps1
@@ -87,7 +126,7 @@ jobs:
 
   release:
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: needs.build.outputs.tag != '' && ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -100,7 +139,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.build.outputs.tag }}
           SIGNED: ${{ needs.build.outputs.signed }}
           REQUIRE_SIGNATURE: ${{ vars.SIGNPATH_ENABLED }}
         run: |
@@ -137,6 +176,9 @@ jobs:
           To verify the download, compare the SHA-256 file with the output of `Get-FileHash .\INSTALLER_NAME` in PowerShell.
           NOTES
           sed -i "s/INSTALLER_NAME/$installer/g; s/SIGNING_STATUS/$signing/g" notes.md
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "WG Split $TAG" --notes-file notes.md "${flags[@]}" \
             "$installer" "$installer.sha256"
