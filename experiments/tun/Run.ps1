@@ -3,6 +3,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:LAB_HOST -ne 'github-hosted' -or !$I
     throw 'Only run on a disposable GitHub-hosted Windows runner.'
 }
 . "$PSScriptRoot/Engine.ps1"
+. "$PSScriptRoot/Measure.ps1"
 $lab = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N')))
 $archive = Join-Path $lab 'engine.zip'
 $uri = 'https://github.com/SagerNet/sing-box/releases/download/v1.14.13/sing-box-1.14.13-windows-amd64.zip'
@@ -51,6 +52,11 @@ function Test-LabPath([string]$Address, [int]$Receiver, [switch]$Socks) {
         $stream.ReadExactly($received)
         if ([guid]::new($received) -ne [guid]::new($nonce)) { throw 'Payload mismatch' }
         Write-Host "Verified TCP $Address -> $Receiver (SOCKS=$Socks)"
+        if (!$Socks) {
+            $pathName = if ($Receiver -eq 29301) { 'Direct' } else { 'WireGuard' }
+            Measure-LabTransfer $stream $connection.GetStream() $client "$pathName upload"
+            Measure-LabTransfer $connection.GetStream() $stream $client "$pathName download"
+        }
     } finally {
         if ($connection) { $connection.Dispose() }
         $socket.Dispose()
@@ -77,9 +83,12 @@ try {
             $delta = @(Get-NetRoute -AddressFamily IPv4).Count - $baseline
             Write-Host "RU=$($ru.Count) reverse=$reverse startup=$($clock.ElapsedMilliseconds) ms IPv4 route delta=$delta"
             if ($delta -gt 20) { throw 'Too many system routes' }
+            Measure-LabIdle $client
             $matched,$other = if ($reverse) { 29302,29301 } else { 29301,29302 }
             Test-LabPath '198.18.1.1' $matched
             Test-LabPath '198.19.1.1' $other
+            Test-LabDatagram '198.18.1.1' $matched
+            Test-LabDatagram '198.19.1.1' $other
             Test-LabPath '2.26.8.12' $matched -Socks
             Test-LabPath '203.0.113.1' $other -Socks
         } finally {
