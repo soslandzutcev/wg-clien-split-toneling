@@ -66,6 +66,17 @@ namespace WGSplit
             var first = new RoutingPolicy(p, vault.Load(p.Id).Direct);
             var ru = IPAddress.Parse("2.26.8.12");
             var iceland = IPAddress.Parse("2.56.243.18");
+            var tunJson = TunConfig.Create(p, first, new LocalNetworks(), IPAddress.Loopback);
+            Assert(tunJson.Contains("\"auto_route\":true") && tunJson.Contains("\"final\":\"wg\"") &&
+                tunJson.Contains("\".ru\""), "TUN country and domain rules");
+            var engineStart = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "sing-box.exe"), "check -c stdin") { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true };
+            using (var check = System.Diagnostics.Process.Start(engineStart))
+            {
+                check.StandardInput.Write(tunJson);
+                check.StandardInput.Close();
+                Assert(check.WaitForExit(15000) && check.ExitCode == 0, "Validate generated TUN configuration");
+            }
             Assert(first.IsDirect(ru) && !first.IsDirect(iceland), "IPv4 country routes");
             Assert(!first.IsDirect(IPAddress.Parse("203.0.113.1")), "Default VPN");
             rules.DefaultDirect = true;
@@ -135,45 +146,7 @@ namespace WGSplit
                     "An explicit gateway /32 stays local while a remote private /32 uses WireGuard");
             }
             finally { Protocol.Send(new Request { Command = "disconnect", ExpectedId = isolated.Id }); }
-            var generated = Enumerable.Range(1, 12000).Select(i => "198.18." + (i / 256) + "." + (i % 256) + "/32");
-            var sample = Profile.Parse(config.Replace("192.0.2.1/32", "0.0.0.0/0").Replace("[Peer]", "DNS = 1.1.1.1\n[Peer]"));
-            var plan = new RoutingPolicy(sample, string.Join("\n", generated));
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            using (var staged = new DirectRoutes(plan, LocalNetworks.Capture()))
-            {
-                staged.Stage();
-                Console.WriteLine("Staged 12000 synthetic routes in {0} ms.", watch.ElapsedMilliseconds);
-            }
-            Console.WriteLine("Staged and removed 12000 routes in {0} ms.", watch.ElapsedMilliseconds);
-            var id = Guid.NewGuid().ToString("N");
-            var request = new Request { Command = "connect", Id = id,
-                Config = config.Replace("192.0.2.1/32", "0.0.0.0/0").Replace("[Peer]", "DNS = 1.1.1.1\n[Peer]"),
-                Direct = "countries/1|vpn|IS=direct" };
-            request.Config = request.Config.Replace("DNS = 1.1.1.1", "DNS = " + gateway + ", 1.1.1.1");
-            var status = Protocol.Send(request);
-            try
-            {
-                Assert(status.Routed && status.State == "on", "Could not activate direct routes. " + status.Error);
-                Assert(!DirectRoutes.UsesTunnel(gateway) && DirectRoutes.UsesTunnel(remote), "VPN default with local DNS");
-                Assert(DirectRoutes.UsesTunnel(IPAddress.Parse("1.1.1.1")), "VPN route");
-                Assert(!DirectRoutes.UsesTunnel(IPAddress.Parse("2.56.243.18")), "Direct country route");
-                Assert(DirectRoutes.UsesTunnel(IPAddress.Parse("203.0.113.1")), "Default VPN route");
-                request.Command = "switch";
-                request.ExpectedId = id;
-                request.Direct = "countries/1|direct|IS=vpn";
-                status = Protocol.Send(request);
-                Assert(status.Routed && status.State == "on", "Could not activate VPN country routes. " + status.Error);
-                Assert(!DirectRoutes.UsesTunnel(gateway), "Local DNS with direct default");
-                Assert(DirectRoutes.UsesTunnel(IPAddress.Parse("1.1.1.1")), "Remote DNS must stay on VPN");
-                Assert(DirectRoutes.UsesTunnel(IPAddress.Parse("2.56.243.18")), "VPN country route");
-                Assert(!DirectRoutes.UsesTunnel(IPAddress.Parse("203.0.113.1")), "Default direct route");
-            }
-            finally
-            {
-                var disconnected = Protocol.Send(new Request { Command = "disconnect", ExpectedId = id });
-                Assert(disconnected.State == "off", "Could not release routes.");
-            }
-            Console.WriteLine("Direct and VPN paths verified on Windows.");
+            InstalledTunTests(gateway);
         }
     }
 }

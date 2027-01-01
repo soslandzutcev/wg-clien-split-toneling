@@ -73,7 +73,7 @@ namespace WGSplit
                 }
             }
             if (meter == null) return;
-            if (status.State != "failed") meter.Read(DateTime.Today, status.Received, status.Sent);
+            if (!status.Routed && status.State != "failed") meter.Read(DateTime.Today, status.Received, status.Sent);
             status.Usage = meter.Snapshot();
         }
     }

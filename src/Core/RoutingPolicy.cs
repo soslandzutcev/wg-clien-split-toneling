@@ -17,6 +17,11 @@ namespace WGSplit
 
         public readonly Prefix[] Exceptions;
         readonly Prefix[] explicitDefault;
+
+        public IEnumerable<Prefix> DefaultPrefixes
+        {
+            get { return explicitDefault; }
+        }
         public readonly CountryRules Rules;
         public readonly IPAddress[] Resolvers;
         public const int Limit = 20000;

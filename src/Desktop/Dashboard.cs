@@ -66,7 +66,7 @@ namespace WGSplit
             using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 Window = (Window)XamlReader.Load(xaml);
             Find<TextBlock>("AppVersion").Text = "WG Split " + typeof(App).Assembly.GetName().Version.ToString(3) +
-                "  ·  Windows x64  ·  WireGuardNT";
+                "  ·  Windows x64  ·  TUN preview";
             Window.MaxHeight = SystemParameters.WorkArea.Height;
             FitDetails(Window.MaxHeight);
             Window.SizeChanged += delegate {
@@ -166,7 +166,14 @@ namespace WGSplit
             Find<Button>("EditRoutes").IsEnabled = editable;
             Find<Button>("SettingsRoutes").IsEnabled = editable;
             if ((busy || active) && Find<StackPanel>("Editor").Visibility == Visibility.Visible) Navigate(false);
-            if (state.State == "on")
+            Find<TextBlock>("Badge").Text = routed ? "TUN PREVIEW   /   IPv4" : "WIREGUARD   /   IPv4";
+            if (state.State == "on" && state.Routed)
+            {
+                title = "TUN active";
+                subtitle = "WireGuard handshake unavailable";
+                note = "TUN preview   ·   VPN statistics unavailable   ·   IPv6 blocked";
+            }
+            else if (state.State == "on")
             {
                 title = "Tunnel active";
                 subtitle = "Waiting for a peer handshake.";

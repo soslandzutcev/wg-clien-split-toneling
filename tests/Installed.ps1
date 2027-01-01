@@ -49,6 +49,7 @@ try {
         $driver = Get-FileHash "$env:ProgramFiles\WGSplit\wireguard.dll"
         if ($driver.Hash -ne (Get-FileHash build\wireguard.dll).Hash) { throw 'WireGuardNT changed during signing.' }
     }
+    if ((Get-FileHash "$env:ProgramFiles\WGSplit\sing-box.exe").Hash -ne (Get-FileHash build\sing-box.exe).Hash) { throw 'TUN engine changed.' }
     Start-Service WGSplitBroker
     if ((Get-Service WGSplitBroker).Status -ne 'Running') { throw 'Broker failed to start.' }
     $prefs = New-Item -Path "HKCU:\Software\WGSplit\Desktop" -Force
@@ -79,6 +80,8 @@ if (Get-Service -Name 'WGSplitBroker','WireGuardTunnel$WGSplit-781EC610' -ErrorA
     throw 'A service was left behind.'
 }
 if (Test-Path "$env:ProgramFiles\WGSplit\*.dpapi*") { throw 'Session data was left behind.' }
+if (Get-Process -Name sing-box -ErrorAction SilentlyContinue) { throw 'Engine was left running.' }
+if (Test-Path "$env:ProgramFiles\WGSplit\sing-box.exe") { throw 'Engine was left behind.' }
 if (Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") { throw 'Driver library was left behind.' }
 if (Get-NetAdapter -Name 'WGSplit-781EC610' -ErrorAction SilentlyContinue) { throw 'Tunnel adapter was left behind.' }
 

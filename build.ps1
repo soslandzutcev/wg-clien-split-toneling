@@ -5,7 +5,7 @@ try {
     $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
     $compiler = Join-Path $framework 'csc.exe'
     function Invoke-Compiler {
-        & $compiler /nologo /platform:x64 /optimize+ /utf8output /warnaserror+ /codepage:65001 /r:System.Security.dll /r:System.Runtime.Serialization.dll @args build\Version.cs
+        & $compiler /nologo /platform:x64 /optimize+ /utf8output /warnaserror+ /codepage:65001 /r:System.Security.dll /r:System.Runtime.Serialization.dll /r:System.Web.Extensions.dll @args build\Version.cs
         if ($LASTEXITCODE) { throw 'Compilation failed.' }
     }
     New-Item -ItemType Directory -Force -Path build,dist | Out-Null
@@ -17,6 +17,7 @@ try {
         $content.Replace('@VERSION@', "$version.0") | Set-Content -Encoding UTF8 $target
     }
     & ./tools/WireGuardNT.ps1
+    & ./tools/TunEngine.ps1
     & ./tools/Icon.ps1
     $desktop = @('src\Desktop\Updates\*.cs','/r:System.Net.Http.dll','/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
         "/lib:$framework\WPF",'/r:PresentationCore.dll','/r:PresentationFramework.dll','/r:WindowsBase.dll',

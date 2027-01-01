@@ -11,6 +11,7 @@ namespace WGSplit
     {
         public const string Name = "WGSplit-781EC610";
         static WireGuardAdapter adapter;
+        static TunEngine engine;
         static string profileId;
 
         public static bool ForeignTunnel()
@@ -37,6 +38,13 @@ namespace WGSplit
         public static Status Inspect()
         {
             var result = new Status();
+            if (engine != null)
+            {
+                result.Id = profileId;
+                result.Routed = true;
+                result.State = engine.Running ? "on" : "failed";
+                return result;
+            }
             if (adapter == null)
             {
                 if (!Installed) result.State = "missing";
@@ -55,6 +63,8 @@ namespace WGSplit
 
         public static void Stop()
         {
+            if (engine != null) engine.Dispose();
+            engine = null;
             if (adapter != null) adapter.Dispose();
             adapter = null;
             profileId = null;
@@ -67,6 +77,16 @@ namespace WGSplit
             IPAddress endpoint;
             if (!IPAddress.TryParse(host, out endpoint))
                 endpoint = Dns.GetHostAddresses(host).First(ip => ip.AddressFamily == AddressFamily.InterNetwork);
+            if (policy != null)
+            {
+                stage = "prepare the TUN routing policy";
+                var config = TunConfig.Create(profile, policy, lan, endpoint);
+                stage = "start the TUN engine";
+                engine = new TunEngine();
+                engine.Start(config);
+                profileId = id;
+                return;
+            }
             stage = "create the WireGuardNT adapter";
             adapter = new WireGuardAdapter(Name);
             profileId = id;

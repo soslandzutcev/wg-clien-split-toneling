@@ -1,0 +1,94 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+namespace WGSplit
+{
+    internal sealed class TunEngine : IDisposable
+    {
+        public const string Name = "WGSplit-TUN";
+        Process process;
+        JobHandle job;
+
+        // x64 JOBOBJECT_EXTENDED_LIMIT_INFORMATION. Only LimitFlags is set.
+        [StructLayout(LayoutKind.Explicit, Size = 144)]
+        struct JobLimits { [FieldOffset(16)] public uint Flags; }
+
+        sealed class JobHandle : SafeHandleZeroOrMinusOneIsInvalid
+        {
+            public JobHandle() : base(true) {}
+            protected override bool ReleaseHandle() { bool closed = CloseHandle(handle); return closed; }
+        }
+
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll")] static extern JobHandle CreateJobObject(IntPtr attributes, string name);
+        [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(JobHandle handle, int type, ref JobLimits limits, int length);
+        [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(JobHandle handle, IntPtr child);
+
+        public bool Running
+        {
+            get
+            {
+                bool active = process != null && !process.HasExited;
+                return active;
+            }
+        }
+
+        static bool Ready()
+        {
+            bool up = NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == Name &&
+                n.OperationalStatus == OperationalStatus.Up && n.GetIPProperties().UnicastAddresses.Count > 0);
+            return up;
+        }
+
+        public void Start(string config)
+        {
+            if (Ready()) throw new IOException("TUN already active.");
+            job = CreateJobObject(IntPtr.Zero, null);
+            var limits = new JobLimits { Flags = 0x2000 }; // KILL_ON_JOB_CLOSE
+            if (job.IsInvalid || !SetInformationJobObject(job, 9, ref limits, Marshal.SizeOf(typeof(JobLimits))))
+                throw new IOException("Process supervision unavailable.");
+            string folder = AppDomain.CurrentDomain.BaseDirectory;
+            var start = new ProcessStartInfo(Path.Combine(folder, "sing-box.exe"), "run -c stdin") {
+                WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            process = Process.Start(start);
+            if (!AssignProcessToJobObject(job, process.Handle)) throw new IOException("Cannot supervise engine.");
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            // The child cannot start routing until the job owns it and stdin closes.
+            var input = process.StandardInput;
+            var write = input.WriteAsync(config);
+            if (!write.Wait(15000)) throw new TimeoutException();
+            input.Close();
+            var timer = Stopwatch.StartNew();
+            while (Running && timer.ElapsedMilliseconds < 15000)
+            {
+                if (Ready() && !process.WaitForExit(350)) return;
+                Thread.Sleep(100);
+            }
+            throw new IOException("TUN startup failed.");
+        }
+
+        public void Dispose()
+        {
+            if (job != null) job.Dispose();
+            if (process == null) return;
+            try
+            {
+                if (!process.WaitForExit(3000) && !process.HasExited)
+                {
+                    process.Kill();
+                    process.WaitForExit(3000);
+                }
+            }
+            finally { process.Dispose(); process = null; }
+        }
+    }
+}

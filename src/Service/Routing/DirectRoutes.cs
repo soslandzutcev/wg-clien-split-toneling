@@ -110,12 +110,12 @@ namespace WGSplit
             if (!lan.HasInterface(index)) throw new IOException("A Wi-Fi, Ethernet or Bluetooth PAN gateway is required.");
         }
 
-        internal static bool UsesTunnel(IPAddress ip)
+        internal static bool UsesTunnel(IPAddress ip, string name = Tunnel.Name)
         {
             uint index;
             if (GetBestInterface(BitConverter.ToUInt32(ip.GetAddressBytes(), 0), out index) != 0)
                 throw new IOException("Unable to resolve route.");
-            bool matches = NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == Tunnel.Name
+            bool matches = NetworkInterface.GetAllNetworkInterfaces().Any(n => n.Name == name
                 && n.GetIPProperties().GetIPv4Properties().Index == index);
             return matches;
         }

@@ -41,7 +41,7 @@ namespace WGSplit
 
         public void PaintTraffic(Profile profile, Status status)
         {
-            bool online = status.State == "on";
+            bool online = status.State == "on" && !status.Routed;
             Find<StackPanel>("SessionTraffic").Visibility = online ? Visibility.Visible : Visibility.Collapsed;
             if (online)
             {

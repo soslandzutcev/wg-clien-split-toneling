@@ -87,7 +87,10 @@ namespace WGSplit
             view.Paint(profile, new Status { State = "on" }, "Switching");
             Assert(!view.Import.IsEnabled && !view.Find<Button>("SaveProfile").IsEnabled, "Wait for switch before saving");
             var now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
-            var onlineState = new Status { State = "on", Handshake = now, Routed = true,
+            view.Paint(profile, new Status { State = "on", Routed = true }, null);
+            Assert(view.Find<TextBlock>("Headline").Text == "TUN active" &&
+                view.Find<StackPanel>("SessionTraffic").Visibility == Visibility.Collapsed, "TUN does not claim handshake or VPN counters");
+            var onlineState = new Status { State = "on", Handshake = now,
                 Received = 1234567890, Sent = 187500000,
                 Usage = new Traffic { ProfileId = profile.Id.ToString("N"), TodayRx = 2100000000, TodayTx = 250000000,
                     MonthRx = 15340000000, MonthTx = 1410000000, TotalRx = 93780000000, TotalTx = 7800000000 } };

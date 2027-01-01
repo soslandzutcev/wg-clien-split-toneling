@@ -29,6 +29,12 @@
             <File Id="DriverLibrary" Source="build\wireguard.dll" KeyPath="yes"/>
             <File Id="DriverLicense" Source="build\WireGuardNT-LICENSE.txt"/>
           </Component>
+          <Component Id="TunEngine" Guid="809D4885-0C23-409B-BAC4-07A6F2356E64" Win64="yes">
+            <File Id="TunExecutable" Source="build\sing-box.exe" KeyPath="yes"/>
+            <File Id="TunLicense" Source="build\sing-box-LICENSE.txt"/>
+            <File Id="TunNotice" Source="installer\sing-box-NOTICE.txt"/>
+            <File Id="TunGPL" Source="installer\GPL-3.0.txt"/>
+          </Component>
           <Component Id="Broker" Guid="ACEA43B9-39FB-4B21-9B22-9C51AAB48392" Win64="yes">
             <File Id="ServiceExe" Source="build\WGSplitBroker.exe" KeyPath="yes"/>
             <RegistryValue Root="HKLM" Key="SOFTWARE\WGSplit" Name="Owner" Value="[UserSID]" Type="string"/>
@@ -46,6 +52,7 @@
       <ComponentRef Id="Core"/>
       <ComponentRef Id="WireGuardNT"/>
       <ComponentRef Id="Broker"/>
+      <ComponentRef Id="TunEngine"/>
     </Feature>
     <CustomAction Id="ClearStartup" FileKey="DesktopExe" ExeCommand="--remove-startup" Execute="immediate" Return="ignore"/>
     <Property Id="NOSTART" Secure="yes"/>
