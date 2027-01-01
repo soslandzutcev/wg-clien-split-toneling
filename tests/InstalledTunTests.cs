@@ -79,6 +79,19 @@ namespace WGSplit
                     TunEngine.WriteConfig(remote, new JavaScriptSerializer().Serialize(peer));
                     Assert(!remote.WaitForExit(500), "Local WireGuard peer failed to start.");
                     var state = Protocol.Send(request);
+                    if (!state.Active)
+                    {
+                        // This config contains only disposable test keys and is never written to disk.
+                        var profile = Profile.Parse(request.Config);
+                        var config = TunConfig.Create(profile, new RoutingPolicy(profile, request.Direct),
+                            LocalNetworks.Capture(), IPAddress.Loopback);
+                        using (var probe = new TunEngine())
+                        {
+                            try { probe.Start(config.Replace("\"disabled\":true", "\"level\":\"info\""),
+                                delegate(object sender, DataReceivedEventArgs entry) { if (entry.Data != null) Console.WriteLine(entry.Data); }); }
+                            catch (IOException e) { Console.WriteLine(e.Message); }
+                        }
+                    }
                     Assert(state.Routed && state.State == "on", "Installed TUN failed. " + state.Error);
                     Assert(!DirectRoutes.UsesTunnel(gateway, TunEngine.Name) &&
                         DirectRoutes.UsesTunnel(IPAddress.Parse("198.18.1.1"), TunEngine.Name), "TUN or LAN route missing.");

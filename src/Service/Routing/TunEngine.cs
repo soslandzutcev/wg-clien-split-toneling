@@ -69,7 +69,7 @@ namespace WGSplit
             Console.InputEncoding = new UnicodeEncoding(false, false);
         }
 
-        public void Start(string config)
+        public void Start(string config, DataReceivedEventHandler diagnostics = null)
         {
             if (Ready()) throw new IOException("TUN already active.");
             job = CreateJobObject(IntPtr.Zero, null);
@@ -83,6 +83,7 @@ namespace WGSplit
             };
             process = Process.Start(start);
             if (!AssignProcessToJobObject(job, process.Handle)) throw new IOException("Cannot supervise engine.");
+            if (diagnostics != null) process.ErrorDataReceived += diagnostics;
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             // The child cannot start routing until the job owns it and stdin closes.
@@ -93,7 +94,12 @@ namespace WGSplit
                 if (Ready() && !process.WaitForExit(350)) return;
                 Thread.Sleep(100);
             }
-            throw new IOException("TUN startup failed.");
+            if (!Running)
+            {
+                process.WaitForExit();
+                throw new IOException("The TUN engine exited during startup.");
+            }
+            throw new IOException("The TUN interface did not become ready.");
         }
 
         public void Dispose()
