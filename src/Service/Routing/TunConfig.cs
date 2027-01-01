@@ -94,7 +94,9 @@ namespace WGSplit
                 { "log", new { disabled = true } },
                 { "endpoints", new[] { wg } }, { "inbounds", new[] { tun } },
                 { "outbounds", new[] { new { type = "direct", tag = "direct" } } },
-                { "route", new { auto_detect_interface = true, rules, final = fallback } }
+            };
+            var routing = new Dictionary<string, object> {
+                { "auto_detect_interface", true }, { "rules", rules }, { "final", fallback }
             };
             if (useDns)
             {
@@ -103,7 +105,9 @@ namespace WGSplit
                     detour = !lan.Contains(ip) && (policy != null || profile.Full || capture.Any(prefix => Includes(prefix, ip))) ? "wg" : "direct"
                 }).ToArray();
                 config.Add("dns", new { servers, final = "dns0", strategy = "ipv4_only", reverse_mapping = policy != null });
+                routing.Add("default_domain_resolver", "dns0");
             }
+            config.Add("route", routing);
             var serializer = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
             string json = serializer.Serialize(config);
             return json;
