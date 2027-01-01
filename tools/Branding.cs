@@ -40,7 +40,7 @@ internal static class Branding
             "M 46 62 L 59 61 Q 64 67 72 67 L 72 60 L 86 72 L 72 84 L 72 77 Q 51 77 46 62 Z"));
         if (connected)
         {
-            dc.DrawEllipse(Ink("#09844A"), new Pen(Brushes.White, 4), new Point(68,68), 30,30);
+            dc.DrawEllipse(Ink("#00B936"), null, new Point(68,68), 32,32);
             Stroke(dc, "M 51 68 L 63 80 L 85 56", "#FFFFFF", 10);
         }
         dc.Pop(); dc.Pop();
