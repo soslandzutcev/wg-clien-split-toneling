@@ -35,10 +35,14 @@ try {
     if ((Get-Service WGSplitBroker).Status -ne 'Running') { throw 'Broker failed to start.' }
     $prefs = New-Item -Path "HKCU:\Software\WGSplit\Desktop" -Force
     New-ItemProperty -Path $prefs.PSPath -Name Hidden -Value 1 -PropertyType DWord -Force | Out-Null
+    # Exercise the timer without contacting GitHub during this tray smoke test.
+    $lastCheck = [DateTime]::UtcNow.Ticks
+    New-ItemProperty -Path $prefs.PSPath -Name UpdateCheckedUtc -Value $lastCheck -PropertyType QWord -Force | Out-Null
     $desktop = Start-Process -FilePath "$env:ProgramFiles\WGSplit\WGSplit.exe" -WindowStyle Hidden -PassThru
     try {
         Start-Sleep -Seconds 6
         if ($desktop.HasExited) { throw "Tray application exited during startup." }
+        if ((Get-ItemPropertyValue $prefs.PSPath UpdateCheckedUtc) -ne $lastCheck) { throw 'Unexpected early update check.' }
         $counters = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "Name='WGSplit' OR Name='WGSplitBroker'"
         $privateBytes = ($counters | Measure-Object -Property WorkingSetPrivate -Sum).Sum
         if ($counters.Count -eq 2) {

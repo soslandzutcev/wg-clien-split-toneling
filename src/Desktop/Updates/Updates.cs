@@ -13,6 +13,7 @@ namespace WGSplit
     {
         static readonly Version Installed = typeof(App).Assembly.GetName().Version;
         readonly DispatcherTimer updateTimer = new DispatcherTimer();
+        UpdateDisplay updateWindow;
         DateTime lastCheck;
         Version available;
         ReleaseClient release;
@@ -38,8 +39,10 @@ namespace WGSplit
                 if (Version.TryParse(prefs.GetValue("LatestRelease") as string, out cached) && cached > Installed)
                     available = cached;
             }
-            view.Find<Button>("CheckUpdates").Click += delegate { CheckUpdates(false); };
-            view.Find<Button>("GetUpdate").Click += delegate { GetUpdate(); };
+            updateWindow = new UpdateDisplay(view);
+            updateWindow.Find<Button>("ReleasePage").Click += delegate { Website(); };
+            updateWindow.Find<Button>("CheckUpdates").Click += delegate { CheckUpdates(false); };
+            updateWindow.Find<Button>("GetUpdate").Click += delegate { GetUpdate(); };
             updateTimer.Tick += delegate { CheckUpdates(true); };
             DisplayUpdate(null);
             ScheduleUpdates();
@@ -58,9 +61,7 @@ namespace WGSplit
 
         void DisplayUpdate(string message)
         {
-            string detail = message ?? (lastCheck == DateTime.MinValue ?
-                "No checks yet." : "Last check: " + lastCheck.ToLocalTime().ToString("g"));
-            view.PaintUpdate(Installed, available, installer != null, updating, detail);
+            updateWindow.Paint(Installed, available, installer != null, updating, lastCheck, message);
         }
 
         void RecordCheck(ReleaseClient result)
@@ -96,7 +97,7 @@ namespace WGSplit
                 ReleaseClient result = null;
                 try { result = await Task.Run(() => ReleaseClient.Latest()); }
                 finally { RecordCheck(result); }
-                if (available == null) message = "You're up to date. Checked " + lastCheck.ToLocalTime().ToString("g");
+                if (available == null) message = "You're up to date.";
             }
             catch { message = "Could not check for updates. Try again later."; }
             finally
@@ -136,11 +137,12 @@ namespace WGSplit
                     message = "Disconnect the VPN and finish any current operation before installing.";
                     return;
                 }
-                if (MessageBox.Show(Screen, "Close WG Split and open the Windows installer for " + available +
+                if (MessageBox.Show(updateWindow.Window, "Close WG Split and open the Windows installer for " + available +
                     "?\n\nYour profiles will be kept. Windows may show an unknown publisher for unsigned releases.",
                     "Install update", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                     return;
                 if (quitting || pending != null) return;
+                DisplayUpdate("Checking the VPN and installer…");
                 pending = "Preparing update";
                 Update();
                 if (polling != null) await polling;
@@ -155,6 +157,7 @@ namespace WGSplit
                     release.Verify(file);
                     Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true });
                 }
+                updateWindow.Window.Hide();
                 state = current;
                 pending = null;
                 Quit();

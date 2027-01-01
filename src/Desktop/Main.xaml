@@ -270,19 +270,10 @@
           <TextBlock Text="Settings" FontSize="26" FontWeight="SemiBold"/>
           <Border Style="{StaticResource Card}">
             <StackPanel>
-              <TextBlock Text="UPDATES" Style="{StaticResource Label}"/>
-              <TextBlock Name="UpdateTitle" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,2" TextWrapping="Wrap"/>
-              <TextBlock Name="UpdateDetails" Foreground="#75646B" TextWrapping="Wrap"/>
-              <TextBlock Text="Checks GitHub automatically every 3 days." Foreground="#75646B" FontSize="13" Margin="0,3,0,12"/>
-              <StackPanel Orientation="Horizontal">
-                <Button Name="CheckUpdates" Content="Check now"/>
-                <Button Name="GetUpdate" Content="Download" Background="#941C29" Foreground="White" Margin="8,0,0,0" Visibility="Collapsed"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                <Button Name="SettingsRoutes" Content="Split tunneling"/>
+                <Button Name="OpenUpdates" Content="Updates" Margin="8,0,0,0"/>
               </StackPanel>
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}">
-            <StackPanel>
-              <Button Name="SettingsRoutes" Content="Split tunneling" HorizontalAlignment="Left" Margin="0,0,0,16"/>
               <TextBlock Text="DESKTOP" Style="{StaticResource Label}"/>
               <CheckBox Name="AutoStart" Content="Launch at Windows sign-in"/>
               <CheckBox Name="Hidden" Content="Start in the system tray"/>

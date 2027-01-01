@@ -15,6 +15,7 @@ namespace WGSplit
         public readonly ComboBox List;
         public readonly Button Power, Import, Remove;
         public bool InSettings;
+        public bool UpdateAvailable;
         bool expanded;
         bool shortWindow;
         bool? hadProfile;
@@ -125,6 +126,7 @@ namespace WGSplit
         public void Navigate(bool settings)
         {
             InSettings = settings;
+            Find<Border>("UpdateDot").Visibility = UpdateAvailable && !settings ? Visibility.Visible : Visibility.Collapsed;
             Find<ScrollViewer>("Page").ScrollToHome();
             Find<StackPanel>("ManualPage").Visibility = Visibility.Collapsed;
             Find<TextBox>("NewName").Clear();

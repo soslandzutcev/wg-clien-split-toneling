@@ -116,20 +116,36 @@ namespace WGSplit
             view.FitDetails(800);
             view.Navigate(true);
             Assert(view.Find<StackPanel>("Preferences").Visibility == Visibility.Visible, "Settings");
+            var updates = new UpdateDisplay(view);
             var installed = typeof(App).Assembly.GetName().Version;
-            view.PaintUpdate(installed, null, false, false, "You're up to date.");
-            Assert(view.Find<Button>("GetUpdate").Visibility == Visibility.Collapsed &&
-                view.Find<Button>("CheckUpdates").IsEnabled, "Manual check without update");
+            updates.Paint(installed, null, false, false, DateTime.UtcNow, "You're up to date.");
+            Assert(updates.Find<Button>("GetUpdate").Visibility == Visibility.Collapsed &&
+                updates.Find<Button>("CheckUpdates").IsEnabled, "Manual check without update");
             var newer = new Version(installed.Major, installed.Minor, installed.Build + 1);
-            view.PaintUpdate(installed, newer, false, false, "Last check: today");
-            Assert(view.Find<Border>("UpdateDot").Visibility == Visibility.Visible &&
-                (string)view.Find<Button>("GetUpdate").Content == "Download", "New version ready to download");
+            updates.Paint(installed, newer, false, false, DateTime.UtcNow, null);
+            Assert(view.UpdateAvailable && view.Find<Border>("UpdateDot").Visibility == Visibility.Collapsed &&
+                (string)updates.Find<Button>("GetUpdate").Content == "Download", "New version ready to download");
             Snapshot(view, "settings");
-            view.PaintUpdate(installed, newer, true, true, "Verifying…");
-            Assert(!view.Find<Button>("CheckUpdates").IsEnabled && !view.Find<Button>("GetUpdate").IsEnabled,
+            view.Navigate(false);
+            Assert(view.Find<Border>("UpdateDot").Visibility == Visibility.Visible, "Show availability on Settings");
+            view.Navigate(true);
+            Assert(view.Window.FindName("GetUpdate") == null && view.Find<Button>("OpenUpdates").IsEnabled,
+                "Update actions belong to their own window");
+            var panel = (StackPanel)updates.Window.Content;
+            panel.Background = updates.Window.Background;
+            panel.Measure(new Size(404, double.PositiveInfinity));
+            panel.Arrange(new Rect(0, 0, 404, panel.DesiredSize.Height));
+            panel.UpdateLayout();
+            var preview = new RenderTargetBitmap(404, (int)Math.Ceiling(panel.DesiredSize.Height), 96, 96, PixelFormats.Pbgra32);
+            preview.Render(panel);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(preview));
+            using (var file = File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "updates.png"))) png.Save(file);
+            updates.Paint(installed, newer, true, true, DateTime.UtcNow, "Verifying…");
+            Assert(!updates.Find<Button>("CheckUpdates").IsEnabled && !updates.Find<Button>("GetUpdate").IsEnabled,
                 "Prevent duplicate update operations");
-            view.PaintUpdate(installed, newer, true, false, "SHA-256 verified. Ready to install.");
-            Assert((string)view.Find<Button>("GetUpdate").Content == "Install update", "Manual installation");
+            updates.Paint(installed, newer, true, false, DateTime.UtcNow, "SHA-256 verified. Ready to install.");
+            Assert((string)updates.Find<Button>("GetUpdate").Content == "Install update", "Manual installation");
             using (var idle = App.LoadIcon("WGSplit.ico"))
             using (var online = App.LoadIcon("Connected.ico"))
             {

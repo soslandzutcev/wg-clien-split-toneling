@@ -17,9 +17,9 @@ Manage profiles from the desktop or system tray. Windows selects the outgoing in
 
 ## Updates
 
-From v0.5.0, the desktop app checks GitHub Releases automatically every 72 hours, including while running in the tray. If the app is closed, an overdue check runs at the next launch. **Settings → Check now** works at any time and starts a new three-day interval. The last check time and latest known stable version are saved per Windows user.
+From v0.5.0, the desktop app checks GitHub Releases automatically every 72 hours, including while running in the tray. If the app is closed, an overdue check runs at the next launch. **Settings → Updates → Check now** works at any time and starts a new three-day interval. The last check time and latest known stable version are saved per Windows user.
 
-A green dot beside **Settings** indicates an available update. Choose **Download** to fetch the x64 MSI. The app checks its name, size and GitHub SHA-256 digest and applies Windows attachment policies. Disconnect the VPN, choose **Install update** and confirm. The app verifies the file again, opens Windows Installer and exits. Normal Windows prompts still apply. The upgrade keeps saved profiles. Earlier versions require a manual MSI upgrade first.
+A green dot beside **Settings** indicates an available update. Open **Settings → Updates** and choose **Download** to fetch the x64 MSI. The app checks its name, size and GitHub SHA-256 digest and applies Windows attachment policies. Disconnect the VPN, choose **Install update** and confirm. The app verifies the file again, opens Windows Installer and exits. Normal Windows prompts still apply. The upgrade keeps saved profiles. Earlier versions require a manual MSI upgrade first.
 
 ## Connect a profile
 

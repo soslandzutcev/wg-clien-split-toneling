@@ -14,6 +14,7 @@ try {
     $desktop = @('src\Desktop\Updates\*.cs','/r:System.Net.Http.dll','/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
         "/lib:$framework\WPF",'/r:PresentationCore.dll','/r:PresentationFramework.dll','/r:WindowsBase.dll',
         '/resource:src\Desktop\CountrySearch.ru.txt,CountrySearch.ru.txt',
+        '/resource:src\Desktop\Updates\Updates.xaml,Updates.xaml',
         '/resource:src\Desktop\Main.xaml,Main.xaml','/resource:build\Emblem.png,Emblem.png',
         '/resource:build\WGSplit.ico,WGSplit.ico','/resource:build\Connected.ico,Connected.ico')
     & ./tools/Countries.ps1

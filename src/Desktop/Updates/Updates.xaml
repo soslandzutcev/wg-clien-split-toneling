@@ -1,0 +1,31 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="WG Split updates" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Background="#F8F6F5"
+        FontFamily="Segoe UI" Foreground="#30252B" FontSize="14" UseLayoutRounding="True">
+  <StackPanel Margin="22,20,22,18">
+    <DockPanel>
+      <Image Name="Logo" Width="39" Height="39" Margin="0,0,12,0"/>
+      <StackPanel>
+        <TextBlock Text="Updates" FontSize="21" FontWeight="SemiBold"/>
+        <TextBlock Name="InstalledVersion" FontSize="13" Foreground="#75646B"/>
+      </StackPanel>
+    </DockPanel>
+    <Border Style="{DynamicResource Card}">
+      <StackPanel>
+        <TextBlock Name="UpdateTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Name="UpdateDetails" Foreground="#75646B" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <TextBlock Name="LastCheck" Foreground="#75646B" FontSize="13" Margin="0,4,0,0"/>
+        <TextBlock Text="Checks GitHub automatically every 3 days." Foreground="#75646B" FontSize="13" Margin="0,3,0,0"/>
+        <ProgressBar Name="UpdateProgress" Height="3" Margin="0,12,0,0" Foreground="#941C29" Visibility="Collapsed"/>
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+          <Button Name="CheckUpdates" Content="Check now"/>
+          <Button Name="GetUpdate" Content="Download" Background="#941C29" Foreground="White" Margin="8,0,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <DockPanel LastChildFill="False" Margin="0,12,0,0">
+      <Button Name="ReleasePage" Content="Release notes  ↗" Background="Transparent" Padding="4,7"/>
+      <Button Name="CloseUpdates" DockPanel.Dock="Right" Content="Close" Padding="15,7"/>
+    </DockPanel>
+  </StackPanel>
+</Window>
