@@ -53,7 +53,7 @@ namespace WGSplit
                 endpoints = new[] { new {
                     type = "wireguard", tag = "test", system = false, address = new[] { "10.91.0.1/32" },
                     private_key = server[0], listen_port = 51831,
-                    peers = new[] { new { public_key = client[1], pre_shared_key = secret,
+                    peers = new[] { new { address = "127.0.0.1", port = 51832, public_key = client[1], pre_shared_key = secret,
                         allowed_ips = new[] { "10.91.0.2/32" } } }
                 } },
                 outbounds = new[] { new { type = "direct", tag = "local" } },
@@ -64,7 +64,7 @@ namespace WGSplit
                 } }
             };
             var request = new Request { Command = "connect", Id = Guid.NewGuid().ToString("N"),
-                Config = "[Interface]\nAddress = 10.91.0.2/24\nDNS = 8.8.8.8, 1.1.1.1\nPrivateKey = " + client[0] +
+                Config = "[Interface]\nAddress = 10.91.0.2/24\nListenPort = 51832\nDNS = 8.8.8.8, 1.1.1.1\nPrivateKey = " + client[0] +
                     "\n[Peer]\nPublicKey = " + server[1] + "\nPresharedKey = " + secret +
                     "\nAllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:51831\n",
                 Direct = "countries/1|vpn|RU=direct" };

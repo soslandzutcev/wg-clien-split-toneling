@@ -54,12 +54,13 @@ namespace WGSplit
             if (fields.ContainsKey("PersistentKeepalive"))
                 peer.Add("persistent_keepalive_interval", int.Parse(fields["PersistentKeepalive"]));
             int mtu = fields.ContainsKey("MTU") ? int.Parse(fields["MTU"]) : 1420;
-            var wg = new {
-                type = "wireguard", tag = "wg", system = false, mtu,
-                address = profile.Addresses.Split(',').Select(a => a.Trim().Split('/')[0] + "/32").Distinct().ToArray(),
-                private_key = fields["PrivateKey"], peers = new[] { peer },
-                listen_port = fields.ContainsKey("ListenPort") ? int.Parse(fields["ListenPort"]) : 0
+            var wg = new Dictionary<string, object> {
+                { "type", "wireguard" }, { "tag", "wg" }, { "system", false }, { "mtu", mtu },
+                { "address", profile.Addresses.Split(',').Select(a => a.Trim().Split('/')[0] + "/32").Distinct().ToArray() },
+                { "private_key", fields["PrivateKey"] }, { "peers", new[] { peer } },
+                { "listen_port", fields.ContainsKey("ListenPort") ? int.Parse(fields["ListenPort"]) : 0 }
             };
+            if (IPAddress.IsLoopback(endpoint)) wg.Add("inet4_bind_address", IPAddress.Loopback.ToString());
 
             var capture = CaptureRoutes(profile, lan);
             if (capture.Length == 0) throw new InvalidDataException("Profile routes only cover directly connected networks.");
