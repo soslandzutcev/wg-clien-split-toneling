@@ -57,10 +57,9 @@ namespace WGSplit
                         allowed_ips = new[] { "10.91.0.2/32" } } }
                 } },
                 outbounds = new[] { new { type = "direct", tag = "local" } },
-                route = new { rules = new object[] {
+                route = new { auto_detect_interface = true, final = "local", rules = new object[] {
                     new { ip_cidr = new[] { "198.18.1.1/32" }, action = "route", outbound = "local",
-                        override_address = "127.0.0.1", override_port = 29302 },
-                    new { action = "reject" }
+                        override_address = "127.0.0.1", override_port = 29302 }
                 } }
             };
             var request = new Request { Command = "connect", Id = Guid.NewGuid().ToString("N"),
@@ -78,6 +77,7 @@ namespace WGSplit
                     sink.Start();
                     TunEngine.WriteConfig(remote, new JavaScriptSerializer().Serialize(peer));
                     Assert(!remote.WaitForExit(500), "Local WireGuard peer failed to start.");
+                    Console.WriteLine("Exercising country routing through the installed service.");
                     var state = Protocol.Send(request);
                     if (!state.Active)
                     {
@@ -105,10 +105,12 @@ namespace WGSplit
                     state = Protocol.Send(request);
                     Assert(state.Routed && state.State == "on", "TUN restart with direct default failed. " + state.Error);
                     request.Direct = null;
+                    Console.WriteLine("Exercising the full IPv4 VPN profile.");
                     state = Protocol.Send(request);
                     Assert(state.Routed && state.State == "on", "Full VPN TUN failed. " + state.Error);
                     CheckTunnelPayload(sink);
                     request.Config = request.Config.Replace("0.0.0.0/0", "198.18.1.1/32");
+                    Console.WriteLine("Exercising the subnet-only VPN profile.");
                     state = Protocol.Send(request);
                     Assert(state.Routed && state.State == "on", "Subnet-only TUN failed. " + state.Error);
                     Assert(!DirectRoutes.UsesTunnel(IPAddress.Parse("203.0.113.1")), "Subnet-only VPN captured unrelated IPv4.");

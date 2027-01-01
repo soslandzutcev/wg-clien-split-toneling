@@ -105,6 +105,7 @@ jobs:
           Copy-Item signed\WGSplit-x64.msi dist\WGSplit-x64.msi -Force
           "signed=true" >> $env:GITHUB_OUTPUT
       - name: Test installation and tunnel lifecycle
+        timeout-minutes: 5
         env:
           BUILD_TAG: ${{ steps.package.outputs.tag }}
           REQUIRE_SIGNATURE: ${{ steps.verify.outputs.signed }}
