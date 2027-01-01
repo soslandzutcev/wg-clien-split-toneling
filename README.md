@@ -11,8 +11,8 @@ Manage profiles from the desktop or system tray. Windows selects the outgoing in
 ## Install
 
 1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
-2. Download the versioned Windows installer (for example, `WGSplit-v0.5.0-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
-3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.5.0-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
+2. Download the versioned Windows installer (for example, `WGSplit-v0.5.1-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.5.1-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run the downloaded MSI and approve installation of **WG Split Service**. Leave **Launch WG Split** checked and click **Finish** to start the app, or clear it and open the app later from the Start menu. Launching the app does not connect a VPN. Silent installation does not launch the desktop app.
 
 ## Updates
@@ -107,7 +107,7 @@ Run Windows PowerShell 5.1 from the repository root on x64 Windows with .NET Fra
 
 The script compiles the desktop client, service and shared library, runs local tests and creates `dist\WGSplit-x64.msi`. It downloads and verifies a pinned country dataset for offline use. The build checks the [WireGuardNT 1.1 archive](https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip) SHA-256 and the DLL publisher signature. The MSI installs the unmodified x64 library and its license (WireGuardNT-LICENSE.txt). It also downloads WiX 3.14.1 on the first packaging run and checks the archive's SHA-256 digest. Use `.\build.ps1 -SkipInstaller` to compile and run local tests without downloading WiX. Local tests use generated profiles and leave the network unchanged.
 
-[GitHub Actions](.github/workflows/windows.yml) runs on pushes to `main`, version tags, pull requests and manual dispatch. The installation tests use a disposable Windows runner, the standalone MSI, two local WireGuardNT peers and test routes. They exercise tray startup, service communication, tunnel creation, a WireGuard handshake, profile switching, route staging, disconnection and uninstall. Upstream push builds also test an MSI upgrade from v0.4.2 on the disposable runner. A remote peer, internet routing and leak prevention require separate network tests.
+[GitHub Actions](.github/workflows/windows.yml) runs on pushes to `main`, version tags, pull requests and manual dispatch. The installation tests use a disposable Windows runner, the standalone MSI, two local WireGuardNT peers and test routes. They exercise tray startup, service communication, tunnel creation, a WireGuard handshake, profile switching, route staging, disconnection and uninstall. Upstream push builds also test an MSI upgrade from v0.5.0 on the disposable runner. A remote peer, internet routing and leak prevention require separate network tests.
 
 ### Publishing builds
 
@@ -115,7 +115,7 @@ The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64*
 
 ## Code signing policy
 
-Current releases through v0.5.0 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
+Current releases through v0.5.1 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
 
 The repository owner [soslandzutcev](https://github.com/soslandzutcev) maintains the code, reviews contributions and is responsible for approving signing requests. The [setup guide](installer/Signing.md) describes the approval and signature checks.
 
