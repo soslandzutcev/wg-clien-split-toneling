@@ -259,7 +259,7 @@
               </ScrollViewer>
             </StackPanel>
           </Border>
-          <TextBlock Text="Rules use the local IPv4 list and country domains seen by the DNS resolver. Explicit IP rules take priority. DNS stays on VPN and external IPv6 is blocked." Foreground="#75646B" TextWrapping="Wrap" Margin="5,15,5,8" FontSize="13"/>
+          <TextBlock Text="Rules use the local IPv4 list and country domains seen by the DNS resolver. Explicit IP rules take priority. Local networks bypass the VPN, including local DNS. Other DNS uses VPN. External IPv6 is blocked." Foreground="#75646B" TextWrapping="Wrap" Margin="5,15,5,8" FontSize="13"/>
           <TextBlock Name="RouteCount" TextWrapping="Wrap" Margin="5,4,5,15" Foreground="#86202A" FontWeight="SemiBold"/>
           <DockPanel LastChildFill="False">
             <Button Name="SaveRules" Background="#941B28" Foreground="White" Content="Save rules" MinWidth="118" DockPanel.Dock="Right"/>
@@ -282,7 +282,7 @@
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Text="ABOUT THIS BUILD" Style="{StaticResource Label}"/>
-              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.4.1  ·  Windows x64  ·  WireGuardNT"/>
+              <TextBlock Margin="0,10,0,8" TextWrapping="Wrap" Text="WG Split 0.4.2  ·  Windows x64  ·  WireGuardNT"/>
               <TextBlock Foreground="#75646B" TextWrapping="Wrap" Text="Closing the app leaves the tunnel running until you disconnect or shut down Windows. Launching the app does not automatically connect."/>
               <TextBlock Foreground="#75646B" Margin="0,10,0,0" TextWrapping="Wrap" Text="One IPv4 peer per profile. Domain routing relies on the managed DNS resolver. Encrypted DNS and shared IPs can change the result. No independent kill switch."/>
               <Button Name="Website" Content="Project releases  ↗" HorizontalAlignment="Left" Margin="0,16,0,0"/>

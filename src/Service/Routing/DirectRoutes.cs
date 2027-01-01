@@ -58,6 +58,7 @@ namespace WGSplit
         static readonly string Journal = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "direct-routes.bin");
         readonly Dictionary<uint, DateTime> hosts = new Dictionary<uint, DateTime>();
         readonly RoutingPolicy policy;
+        readonly LocalNetworks lan;
         readonly Row gateway;
         ulong targetLuid;
         uint targetHop;
@@ -91,21 +92,22 @@ namespace WGSplit
             if (result != 0 && result != 5010) throw new System.ComponentModel.Win32Exception((int)result);
         }
 
-        public DirectRoutes(RoutingPolicy policy)
+        public DirectRoutes(RoutingPolicy policy, LocalNetworks lan)
         {
             this.policy = policy;
-            var dest = new SocketAddress { Family = 2, Address = BitConverter.ToUInt32(policy.Resolvers[0].GetAddressBytes(), 0) };
+            this.lan = lan;
+            // A LAN DNS server has no next hop. Look up a non-local address in the Windows
+            // routing table to find the default gateway. No packets are sent.
+            var probe = policy.Resolvers.Concat(new[] { IPAddress.Parse("1.1.1.1"), IPAddress.Parse("8.8.8.8") })
+                .First(ip => !lan.Contains(ip));
+            var dest = new SocketAddress { Family = 2, Address = BitConverter.ToUInt32(probe.GetAddressBytes(), 0) };
             uint index;
             SocketAddress source;
             if (GetBestInterface(dest.Address, out index) != 0 ||
                 GetBestRoute2(IntPtr.Zero, index, IntPtr.Zero, ref dest, 0, out gateway, out source) != 0 ||
                 gateway.Next.Address == 0 || gateway.Length != 0)
                 throw new IOException("No direct default gateway.");
-            var physical = NetworkInterface.GetAllNetworkInterfaces().Any(n =>
-                n.OperationalStatus == OperationalStatus.Up && n.Supports(NetworkInterfaceComponent.IPv4) &&
-                (n.NetworkInterfaceType == NetworkInterfaceType.Ethernet || n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) &&
-                n.GetIPProperties().GetIPv4Properties().Index == index);
-            if (!physical) throw new IOException("A Wi-Fi or Ethernet gateway is required.");
+            if (!lan.HasInterface(index)) throw new IOException("A Wi-Fi, Ethernet or Bluetooth PAN gateway is required.");
         }
 
         internal static bool UsesTunnel(IPAddress ip)
@@ -131,14 +133,14 @@ namespace WGSplit
             return true;
         }
 
-        public bool DnsThroughTunnel()
+        public bool DnsPathsValid()
         {
             if (!FindTunnel()) return false;
             foreach (var ip in policy.Resolvers)
             {
                 uint index;
                 if (GetBestInterface(BitConverter.ToUInt32(ip.GetAddressBytes(), 0), out index) != 0
-                    || index != tunnelIndex) return false;
+                    || (lan.Contains(ip) ? !lan.Contains(ip, index) : index != tunnelIndex)) return false;
             }
             return true;
         }
@@ -146,7 +148,7 @@ namespace WGSplit
         public bool IsAvailable()
         {
             var row = gateway;
-            bool available = GetIpForwardEntry2(ref row) == 0 && DnsThroughTunnel();
+            bool available = GetIpForwardEntry2(ref row) == 0 && DnsPathsValid();
             return available;
         }
 
@@ -154,7 +156,7 @@ namespace WGSplit
         {
             targetLuid = gateway.Luid;
             targetHop = gateway.Next.Address;
-            var dnsAddresses = new HashSet<uint>(policy.Resolvers.Select(ip => BitConverter.ToUInt32(ip.GetAddressBytes(), 0)));
+            var dnsAddresses = new HashSet<uint>(policy.Resolvers.Where(ip => !lan.Contains(ip)).Select(ip => BitConverter.ToUInt32(ip.GetAddressBytes(), 0)));
             if (policy.Rules.DefaultDirect)
             {
                 if (!SpinWait.SpinUntil(FindTunnel, 10000) || ConvertInterfaceIndexToLuid(tunnelIndex, out targetLuid) != 0)
@@ -170,6 +172,7 @@ namespace WGSplit
                     foreach (uint address in dnsAddresses) Install(writer, address, 32);
                 foreach (var prefix in policy.Exceptions)
                 {
+                    if (lan.Overrides(prefix.Network, prefix.Length)) continue;
                     uint addr = unchecked((uint)IPAddress.HostToNetworkOrder((int)prefix.Network));
                     if (prefix.Length == 32 && dnsAddresses.Contains(addr)) continue;
                     Install(writer, addr, prefix.Length);
@@ -254,7 +257,7 @@ namespace WGSplit
 
         public void BeforeAnswer(IPAddress ip, int seconds, bool direct)
         {
-            if (policy.HasExplicitRoute(ip) || !RoutingPolicy.Public(ip) || policy.Resolvers.Contains(ip)) return;
+            if (lan.Contains(ip) || policy.HasExplicitRoute(ip) || !RoutingPolicy.Public(ip) || policy.Resolvers.Contains(ip)) return;
             uint address = BitConverter.ToUInt32(ip.GetAddressBytes(), 0);
             lock (changes)
             {

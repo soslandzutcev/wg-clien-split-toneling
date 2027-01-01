@@ -93,6 +93,8 @@ namespace WGSplit
             string stage = "start WireGuard";
             try
             {
+                stage = "identify local IPv4 networks";
+                var lan = LocalNetworks.Capture();
                 if (p.Full)
                 {
                     stage = "enable IPv6 protection in Windows Firewall";
@@ -102,21 +104,21 @@ namespace WGSplit
                 if (policy != null)
                 {
                     stage = "install the direct IPv4 routes on the current gateway";
-                    routes = new DirectRoutes(policy);
+                    routes = new DirectRoutes(policy, lan);
                     if (!policy.Rules.DefaultDirect) routes.Stage();
                     stage = "reserve local DNS port 53 on loopback";
                     dns = new PolicyDns(policy, routes);
                     dns.Start();
                 }
                 stage = "start WireGuard";
-                Tunnel.Start(p, policy, id.ToString("N"), ref stage);
+                Tunnel.Start(p, policy, lan, id.ToString("N"), ref stage);
                 BeginSession();
                 if (dns != null)
                 {
                     stage = "install VPN country routes";
                     if (policy.Rules.DefaultDirect) routes.Stage();
-                    stage = "verify the VPN path to the configured DNS servers";
-                    if (!SpinWait.SpinUntil(routes.DnsThroughTunnel, 10000)) throw new IOException();
+                    stage = "verify the routes to the configured DNS servers";
+                    if (!SpinWait.SpinUntil(routes.DnsPathsValid, 10000)) throw new IOException();
                     dns.Ready = true;
                 }
                 state = Inspect();

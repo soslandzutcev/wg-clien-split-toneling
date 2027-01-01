@@ -152,11 +152,11 @@ namespace WGSplit
             string title = "Disconnected", subtitle = "Choose a profile to get started.";
             string action = active ? "Disconnect" : "Connect";
             string note = p == null ? "Import a file or add an IPv4 profile manually." :
-                p.Full ? "Full IPv4 tunnel  ·  External IPv6 blocked" :
-                "Split routes  ·  Other traffic, including IPv6, may go outside the VPN.";
+                p.Full ? "Full IPv4 tunnel  ·  LAN direct  ·  External IPv6 blocked" :
+                "LAN direct  ·  Other traffic outside profile routes bypasses the VPN.";
             bool routed = active ? state.Routed : p != null && p.Direct != null;
             string summary = routed && p != null && p.Direct != null ? CountryRules.Read(p.Direct).Summary() : "Profile routes";
-            if (routed) note = "Country rules   ·   DNS via VPN   ·   External IPv6 blocked";
+            if (routed) note = "Country rules   ·   LAN direct   ·   External IPv6 blocked";
             Find<TextBlock>("PolicySummary").Text = p == null ? "Choose a profile first" : summary;
             bool editable = !busy && !active && p != null;
             Find<Button>("EditRoutes").IsEnabled = editable;

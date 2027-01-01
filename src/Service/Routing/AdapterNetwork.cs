@@ -40,7 +40,7 @@ namespace WGSplit
             }
         }
 
-        public static void Prepare(ulong luid, Profile profile, RoutingPolicy policy, ref string stage)
+        public static void Prepare(ulong luid, Profile profile, RoutingPolicy policy, LocalNetworks lan, ref string stage)
         {
             uint index = 0;
             if (!SpinWait.SpinUntil(() => ConvertInterfaceLuidToIndex(ref luid, out index) == 0, 5000))
@@ -52,7 +52,8 @@ namespace WGSplit
                 InitializeUnicastIpAddressEntry(out row);
                 row.Family = 2;
                 row.Address = BitConverter.ToUInt32(IPAddress.Parse(parts[0]).GetAddressBytes(), 0);
-                row.Prefix = byte.Parse(parts[1]);
+                // Do not let the adapter create an automatic on-link route over a physical LAN.
+                row.Prefix = lan.Overrides(value.Trim()) ? (byte)32 : byte.Parse(parts[1]);
                 row.Luid = luid;
                 row.DadState = 4;
                 uint result = CreateUnicastIpAddressEntry(ref row);
@@ -78,16 +79,16 @@ namespace WGSplit
                 }
             }
             stage = "install the tunnel routes";
-            foreach (string cidr in TunnelRoutes(profile, policy)) DirectRoutes.AddTunnelRoute(luid, cidr);
+            foreach (string cidr in TunnelRoutes(profile, policy, lan)) DirectRoutes.AddTunnelRoute(luid, cidr);
         }
 
-        public static string[] TunnelRoutes(Profile profile, RoutingPolicy policy)
+        public static string[] TunnelRoutes(Profile profile, RoutingPolicy policy, LocalNetworks lan)
         {
             if (policy != null && policy.Rules.DefaultDirect) return new string[0];
             var routes = profile.Routes.Split(',').Select(s => s.Trim())
                 .SelectMany(s => s == "0.0.0.0/0" ? new[] { "0.0.0.0/1", "128.0.0.0/1" } : new[] { s });
             if (policy != null) routes = routes.Concat(policy.Resolvers.Select(ip => ip + "/32"));
-            var result = routes.Distinct().ToArray();
+            var result = routes.Distinct().Where(cidr => !lan.Overrides(cidr)).ToArray();
             return result;
         }
     }

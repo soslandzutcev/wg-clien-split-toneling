@@ -11,8 +11,8 @@ Manage profiles from the desktop or system tray. Windows selects the outgoing in
 ## Install
 
 1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
-2. Download the versioned Windows installer (for example, `WGSplit-v0.4.1-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
-3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.4.1-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
+2. Download the versioned Windows installer (for example, `WGSplit-v0.4.2-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.4.2-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run the downloaded MSI and approve installation of **WG Split Service**. Leave **Launch WG Split** checked and click **Finish** to start the app, or clear it and open the app later from the Start menu. Launching the app does not connect a VPN. Silent installation does not launch the desktop app.
 
 ## Connect a profile
@@ -65,6 +65,12 @@ Use IPv4 CIDR notation for addresses and routes, IPv4 literals for DNS, and a ho
 - `AllowedIPs = 0.0.0.0/0` requests a full IPv4 tunnel.
 - `AllowedIPs = 10.20.0.0/16, 192.168.50.0/24` requests routes for those two networks. Other traffic, including IPv6, may use another interface.
 
+### Local networks
+
+At connection time WG Split detects directly attached IPv4 subnets on active Wi-Fi, Ethernet and Bluetooth PAN adapters. Windows routes those destinations locally, including when a profile contains an overlapping subnet or host route. This applies to profile routes and both country defaults. Reconnect after changing local networks to refresh the exclusions.
+
+For example, with a local `192.168.1.0/24` LAN, the router at `192.168.1.1` stays direct. A remote `192.168.2.0/24` network can still use the VPN. If both sides use the same address, the local device takes priority. WG Split does not exclude all private addresses. Local traffic is outside the VPN and its byte counters.
+
 Full IPv4 sessions use two /1 routes and block external IPv6 through Windows Firewall. More specific Windows routes can still take precedence. WG Split does not enforce the WireGuard for Windows firewall policy.
 
 ### Split tunneling by country
@@ -77,7 +83,7 @@ Full IPv4 sessions use two /1 routes and block external IPv6 through Windows Fir
 
 For example, set the default to **VPN** and Russia to **Direct** to route Russian addresses directly. For a VPN only for Iceland, set the default to **Direct** and Iceland to **VPN**. The rule editor uses the bundled [server-country IPv4 database](https://github.com/sapics/ip-location-db/tree/3d58ec6a6d9ce765dc7bb017f8e5d655232f4c3a/server-country) under [PDDL](https://opendatacommons.org/licenses/pddl/1-0/). Existing RU profiles keep their original list until you save new rules. The editor allows up to 150,000 exception prefixes.
 
-Windows applies routes to all processes. Explicit country IP rules take priority over country domain suffixes observed by the managed DNS resolver. DNS servers stay on the VPN. External IPv6 unicast is blocked during a country session. This requires Windows Firewall, a Wi-Fi or Ethernet gateway and free TCP and UDP port 53 on loopback. DNS caches, encrypted DNS, shared IPs, existing routes and inaccurate country data can affect the path. There is no independent kill switch during startup, switching or a failure.
+Windows applies routes to all processes. Explicit country IP rules take priority over country domain suffixes observed by the managed DNS resolver. A configured DNS server on a directly attached subnet is reached locally. Other configured DNS servers stay on the VPN. External IPv6 unicast is blocked during a country session. This requires Windows Firewall, a Wi-Fi, Ethernet or Bluetooth PAN gateway and free TCP and UDP port 53 on loopback. DNS caches, encrypted DNS, shared IPs, existing routes and inaccurate country data can affect the path. There is no independent kill switch during startup, switching or a failure.
 
 ### Local data and removal
 
@@ -103,7 +109,7 @@ The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64*
 
 ## Code signing policy
 
-Current releases through v0.4.1 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
+Current releases through v0.4.2 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
 
 The repository owner [soslandzutcev](https://github.com/soslandzutcev) maintains the code, reviews contributions and is responsible for approving signing requests. The [setup guide](installer/Signing.md) describes the approval and signature checks.
 

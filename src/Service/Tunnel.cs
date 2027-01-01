@@ -60,7 +60,7 @@ namespace WGSplit
             profileId = null;
         }
 
-        public static void Start(Profile profile, RoutingPolicy policy, string id, ref string stage)
+        public static void Start(Profile profile, RoutingPolicy policy, LocalNetworks lan, string id, ref string stage)
         {
             stage = "resolve the IPv4 endpoint";
             string host = profile.Endpoint.Split(':')[0];
@@ -73,7 +73,7 @@ namespace WGSplit
             stage = "configure the WireGuardNT peer";
             adapter.Configure(profile, endpoint);
             stage = "configure the IPv4 interface";
-            AdapterNetwork.Prepare(adapter.Luid, profile, policy, ref stage);
+            AdapterNetwork.Prepare(adapter.Luid, profile, policy, lan, ref stage);
             stage = "activate WireGuardNT";
             adapter.Enable();
         }

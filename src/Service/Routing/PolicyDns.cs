@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -177,14 +177,14 @@ namespace WGSplit
             if (!Ready || closed) throw new IOException();
             foreach (var server in policy.Resolvers)
             {
-                if (closed || !routes.DnsThroughTunnel()) break;
+                if (closed || !routes.DnsPathsValid()) break;
                 try
                 {
                     var reply = Forward(data, server, useTcp);
                     Classify(data, reply, policy.Rules.HostIsDirect, routes.BeforeAnswer);
                     return reply;
                 }
-                catch (Exception) { if (closed || !routes.DnsThroughTunnel()) break; }
+                catch (Exception) { if (closed || !routes.DnsPathsValid()) break; }
             }
             throw new IOException();
         }
