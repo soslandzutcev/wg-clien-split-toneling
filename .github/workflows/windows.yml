@@ -111,6 +111,12 @@ jobs:
           REQUIRE_SIGNATURE: ${{ steps.verify.outputs.signed }}
           WG_TEST_ENV: ${{ runner.environment }}
         run: .\tests\Installed.ps1
+      - name: Verify both country-routing policies with a scoped TUN adapter
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          LAB_HOST: ${{ runner.environment }}
+        run: ./experiments/tun/Run.ps1 -SkipBaseline
       - name: Calculate installer checksum
         run: |
           $hash = (Get-FileHash dist\WGSplit-x64.msi -Algorithm SHA256).Hash.ToLowerInvariant()

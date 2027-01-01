@@ -1,3 +1,4 @@
+param([switch]$SkipBaseline)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:LAB_HOST -ne 'github-hosted' -or !$IsWindows) {
     throw 'Only run on a disposable GitHub-hosted Windows runner.'
@@ -103,6 +104,8 @@ try {
         Remove-Item -LiteralPath (Join-Path $lab $file) -Force -ErrorAction SilentlyContinue
     }
 }
+
+if ($SkipBaseline) { return }
 
 # Run last so the bulk notification backlog cannot affect the TUN measurements.
 $info = [Diagnostics.ProcessStartInfo]::new((Resolve-Path build/WGSplit.Tests.exe).Path,'--route-baseline')

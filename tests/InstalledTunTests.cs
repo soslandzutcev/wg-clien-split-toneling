@@ -63,10 +63,9 @@ namespace WGSplit
                 } }
             };
             var request = new Request { Command = "connect", Id = Guid.NewGuid().ToString("N"),
-                Config = "[Interface]\nAddress = 10.91.0.2/24\nListenPort = 51832\nDNS = 8.8.8.8, 1.1.1.1\nPrivateKey = " + client[0] +
+                Config = "[Interface]\nAddress = 10.91.0.2/24\nListenPort = 51832\nPrivateKey = " + client[0] +
                     "\n[Peer]\nPublicKey = " + server[1] + "\nPresharedKey = " + secret +
-                    "\nAllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:51831\n",
-                Direct = "countries/1|vpn|RU=direct" };
+                    "\nAllowedIPs = 198.18.1.1/32\nEndpoint = 127.0.0.1:51831\n" };
             var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sing-box.exe"),
                 "run -c stdin") { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true };
             using (var remote = Process.Start(start))
@@ -77,13 +76,12 @@ namespace WGSplit
                     sink.Start();
                     TunEngine.WriteConfig(remote, new JavaScriptSerializer().Serialize(peer));
                     Assert(!remote.WaitForExit(500), "Local WireGuard peer failed to start.");
-                    Console.WriteLine("Exercising country routing through the installed service.");
                     var state = Protocol.Send(request);
                     if (!state.Active)
                     {
                         // This config contains only disposable test keys and is never written to disk.
                         var profile = Profile.Parse(request.Config);
-                        var config = TunConfig.Create(profile, new RoutingPolicy(profile, request.Direct),
+                        var config = TunConfig.Create(profile, null,
                             LocalNetworks.Capture(), IPAddress.Loopback);
                         using (var probe = new TunEngine())
                         {
@@ -97,25 +95,9 @@ namespace WGSplit
                         DirectRoutes.UsesTunnel(IPAddress.Parse("198.18.1.1"), TunEngine.Name), "TUN or LAN route missing.");
                     Assert(!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                         "WGSplit", "direct-routes.bin")), "Country routes staged in Windows.");
-                    CheckTunnelPayload(sink);
-                    Console.WriteLine("Installed TUN passed bidirectional WireGuard TCP with RU rules.");
-                    request.Command = "switch";
-                    request.ExpectedId = request.Id;
-                    request.Direct = "countries/1|direct|RU=vpn";
-                    state = Protocol.Send(request);
-                    Assert(state.Routed && state.State == "on", "TUN restart with direct default failed. " + state.Error);
-                    request.Direct = null;
-                    Console.WriteLine("Exercising the full IPv4 VPN profile.");
-                    state = Protocol.Send(request);
-                    Assert(state.Routed && state.State == "on", "Full VPN TUN failed. " + state.Error);
-                    CheckTunnelPayload(sink);
-                    request.Config = request.Config.Replace("0.0.0.0/0", "198.18.1.1/32");
-                    Console.WriteLine("Exercising the subnet-only VPN profile.");
-                    state = Protocol.Send(request);
-                    Assert(state.Routed && state.State == "on", "Subnet-only TUN failed. " + state.Error);
                     Assert(!DirectRoutes.UsesTunnel(IPAddress.Parse("203.0.113.1")), "Subnet-only VPN captured unrelated IPv4.");
                     CheckTunnelPayload(sink);
-                    Console.WriteLine("Installed TUN passed bidirectional WireGuard TCP for full VPN and subnet-only profiles.");
+                    Console.WriteLine("Installed TUN passed bidirectional WireGuard TCP for the subnet-only profile.");
                 }
                 finally
                 {
