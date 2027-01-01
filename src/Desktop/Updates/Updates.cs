@@ -108,6 +108,24 @@ namespace WGSplit
             }
         }
 
+        internal static string InstallPrompt(Version version, bool active)
+        {
+            string action = active ? "Disconnect the VPN, close WG Split and open Windows Installer" :
+                "Close WG Split and open Windows Installer";
+            string warning = active ? "Traffic may use your regular connection until you reconnect.\n\n" : "";
+            string prompt = action + " for " + version + "?\n\n" + warning +
+                "Your profiles will be kept. Windows may show an unknown publisher for unsigned releases.";
+            return prompt;
+        }
+
+        internal static Status PrepareInstall(Status confirmed, Func<Request, Status> send)
+        {
+            var current = send(new Request { Command = "status" });
+            if (confirmed.Active && current.Active && !string.IsNullOrEmpty(confirmed.Id) && current.Id == confirmed.Id)
+                current = send(new Request { Command = "disconnect", ExpectedId = confirmed.Id });
+            return current;
+        }
+
         async void GetUpdate()
         {
             if (updating || quitting || available == null) return;
@@ -128,37 +146,38 @@ namespace WGSplit
                     if (available == null) { message = "You're up to date."; return; }
                     var folder = Path.Combine(Path.GetTempPath(), "WGSplit-" + Guid.NewGuid().ToString("N"));
                     installer = await release.DownloadAsync(folder);
-                    message = state.Active ? "SHA-256 verified. Disconnect the VPN before installing." :
+                    message = state.Active ? "SHA-256 verified. You’ll be asked to disconnect the VPN before installation." :
                         "SHA-256 verified. Ready to install.";
                     return;
                 }
-                if (pending != null || state.Active)
+                if (pending != null)
                 {
-                    message = "Disconnect the VPN and finish any current operation before installing.";
+                    message = "Wait for the current operation to finish, then try again.";
                     return;
                 }
-                if (MessageBox.Show(updateWindow.Window, "Close WG Split and open the Windows installer for " + available +
-                    "?\n\nYour profiles will be kept. Windows may show an unknown publisher for unsigned releases.",
+                var confirmed = state;
+                if (MessageBox.Show(updateWindow.Window, InstallPrompt(available, confirmed.Active),
                     "Install update", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                     return;
-                if (quitting || pending != null) return;
+                if (quitting) return;
+                if (pending != null) { message = "VPN operation in progress. Try again shortly."; return; }
                 DisplayUpdate("Checking the VPN and installer…");
                 pending = "Preparing update";
                 Update();
                 if (polling != null) await polling;
-                var current = await Task.Run(() => Protocol.Send(new Request { Command = "status" }));
-                if (current.State != "off" && current.State != "missing")
-                {
-                    message = "Check that the VPN is disconnected before installing.";
-                    return;
-                }
                 using (var file = File.OpenRead(installer))
                 {
                     release.Verify(file);
+                    state = await Task.Run(() => PrepareInstall(confirmed, Protocol.Send));
+                    if (state.State != "off" && state.State != "missing")
+                    {
+                        message = state.Active ? "The VPN is still active. Check the selected profile and try again." :
+                            "Could not verify VPN status. Check the WG Split service and try again.";
+                        return;
+                    }
                     Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true });
                 }
                 updateWindow.Window.Hide();
-                state = current;
                 pending = null;
                 Quit();
             }

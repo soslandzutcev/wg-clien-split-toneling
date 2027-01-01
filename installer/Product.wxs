@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <Product Id="*" Name="WG Split" Language="1033" Version="0.5.1" Manufacturer="WG Split"
+  <Product Id="*" Name="WG Split" Language="1033" Version="0.5.2" Manufacturer="WG Split"
            UpgradeCode="8D730E30-74D6-4D01-9DC5-D38DE7138740">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"/>
     <MajorUpgrade DowngradeErrorMessage="A newer version of WG Split is already installed."/>

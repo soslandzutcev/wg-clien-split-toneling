@@ -23,6 +23,30 @@ namespace WGSplit
                 "\"digest\":\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"}]}";
             var release = ReleaseClient.Parse(Encoding.UTF8.GetBytes(sample));
             Assert(release.Version > new Version(0, 9, 9, 0), "Numeric version comparison");
+            Assert(App.InstallPrompt(release.Version, true).Contains("Disconnect the VPN") &&
+                !App.InstallPrompt(release.Version, false).Contains("Disconnect"), "VPN-aware install confirmation");
+            var active = new Status { State = "on", Id = "profile" };
+            int calls = 0;
+            var stopped = App.PrepareInstall(active, request => {
+                calls++;
+                if (calls == 1)
+                {
+                    Assert(request.Command == "status", "Check VPN before disconnect");
+                    return active;
+                }
+                Assert(request.Command == "disconnect" && request.ExpectedId == active.Id, "Disconnect confirmed profile");
+                var off = new Status();
+                return off;
+            });
+            Assert(calls == 2 && !stopped.Active, "Install after successful disconnect");
+            foreach (var before in new[] { new Status(), new Status { State = "on", Id = "other" } })
+            {
+                var changed = App.PrepareInstall(before, request => {
+                    Assert(request.Command == "status", "Never disconnect an unconfirmed profile");
+                    return active;
+                });
+                Assert(changed.Active, "Block install when VPN changed");
+            }
             Assert(release.SamePackage(ReleaseClient.Parse(Encoding.UTF8.GetBytes(sample))), "Same installer");
             foreach (var invalid in new[] { sample.Replace("false", "true"), sample.Replace("0.10.1", "0.10.1-pre"),
                 sample.Replace("x64", "arm64"), sample.Replace("sha256:", ""), sample.Replace("size\":3", "size\":999999999") })

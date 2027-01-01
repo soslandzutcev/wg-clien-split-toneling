@@ -11,15 +11,15 @@ Manage profiles from the desktop or system tray. Windows selects the outgoing in
 ## Install
 
 1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
-2. Download the versioned Windows installer (for example, `WGSplit-v0.5.1-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
-3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.5.1-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
+2. Download the versioned Windows installer (for example, `WGSplit-v0.5.2-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.5.2-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run the downloaded MSI and approve installation of **WG Split Service**. Leave **Launch WG Split** checked and click **Finish** to start the app, or clear it and open the app later from the Start menu. Launching the app does not connect a VPN. Silent installation does not launch the desktop app.
 
 ## Updates
 
 From v0.5.0, the desktop app checks GitHub Releases automatically every 72 hours, including while running in the tray. If the app is closed, an overdue check runs at the next launch. **Settings → Updates → Check now** works at any time and starts a new three-day interval. The last check time and latest known stable version are saved per Windows user.
 
-A green dot beside **Settings** indicates an available update. Open **Settings → Updates** and choose **Download** to fetch the x64 MSI. The app checks its name, size and GitHub SHA-256 digest and applies Windows attachment policies. Disconnect the VPN, choose **Install update** and confirm. The app verifies the file again, opens Windows Installer and exits. Normal Windows prompts still apply. The upgrade keeps saved profiles. Earlier versions require a manual MSI upgrade first.
+A green dot beside **Settings** indicates an available update. Open **Settings → Updates** and choose **Download** to fetch the x64 MSI. The app checks its name, size and GitHub SHA-256 digest and applies Windows attachment policies. Choose **Install update** and confirm. Starting with v0.5.2, the prompt asks permission to disconnect an active VPN. Traffic can use your regular connection until you reconnect. In v0.5.0 and v0.5.1, disconnect manually before clicking **Install update**. The app verifies the file again, opens Windows Installer and exits. Normal Windows prompts still apply. The upgrade keeps saved profiles. Earlier versions require a manual MSI upgrade first.
 
 ## Connect a profile
 
@@ -115,7 +115,7 @@ The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64*
 
 ## Code signing policy
 
-Current releases through v0.5.1 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
+Current releases through v0.5.2 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
 
 The repository owner [soslandzutcev](https://github.com/soslandzutcev) maintains the code, reviews contributions and is responsible for approving signing requests. The [setup guide](installer/Signing.md) describes the approval and signature checks.
 
