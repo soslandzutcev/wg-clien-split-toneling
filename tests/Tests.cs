@@ -93,10 +93,6 @@ namespace WGSplit
                     try { Protocol.Read<Request>(invalid, 1000); throw new Exception("Oversized frame accepted"); }
                     catch (InvalidDataException) { count++; }
                 }
-                var data = WireGuardAdapter.Encode(p, System.Net.IPAddress.Loopback);
-                Assert(data.Length == 240 && data[72] == 1 && data[152] == 25 && data[156] == 2 &&
-                    data[158] == 202 && data[159] == 108 && data[160] == 127 && data[232] == 2, "WireGuardNT layout");
-                Array.Clear(data, 0, data.Length);
                 var vault = new Vault(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "test-vault"));
                 try
                 {

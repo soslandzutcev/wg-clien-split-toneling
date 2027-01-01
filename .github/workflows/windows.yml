@@ -164,9 +164,9 @@ jobs:
 
           Download **INSTALLER_NAME**. Disconnect the VPN and exit WG Split before installation. This replaces the stable client. Profiles are retained. For rollback, uninstall the preview before reinstalling stable.
 
-          Profiles with country rules now use the bundled sing-box 1.14.13 process. Open **Edit routes** to configure countries and the default route. Plain profiles still use WireGuardNT. The preview processes Direct traffic locally and keeps country prefixes in memory.
+          All profiles use the bundled sing-box 1.14.13 process. Open **Edit routes** to configure countries and the default route. Profiles without country rules capture only the destinations in AllowedIPs. The preview processes captured Direct traffic locally and keeps country prefixes in memory.
 
-          **TUN active** means the virtual interface is running. Peer handshake and VPN-only traffic counters are unavailable in this mode. The first configured DNS resolver is used. Domain matching depends on observed DNS. Test on a noncritical machine. There is no independent kill switch.
+          **TUN active** means the virtual interface is running. Peer handshake and VPN-only traffic counters are unavailable in this preview. The first configured DNS resolver is used. Domain matching depends on observed DNS. Test on a noncritical machine. There is no independent kill switch.
 
           [sing-box source and build files](https://github.com/SagerNet/sing-box/tree/v1.14.13) · [Corresponding source archive](https://github.com/SagerNet/sing-box/archive/refs/tags/v1.14.13.tar.gz) · [Upstream GPL license](https://github.com/SagerNet/sing-box/blob/v1.14.13/LICENSE)
 

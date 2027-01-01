@@ -112,7 +112,7 @@ namespace WGSplit
                 day = date.Date;
             }
 
-            // WireGuardNT exposes absolute byte counts for the lifetime of the adapter.
+            // Use absolute byte counts for the lifetime of a session.
             long rx = received >= lastRx ? received - lastRx : received;
             long tx = sent >= lastTx ? sent - lastTx : sent;
             lastRx = received;

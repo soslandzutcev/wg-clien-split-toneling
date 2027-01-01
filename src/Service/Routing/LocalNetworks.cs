@@ -30,6 +30,14 @@ namespace WGSplit
         }
         readonly List<Subnet> networks = new List<Subnet>();
 
+        public string[] Prefixes()
+        {
+            var prefixes = networks.Select(n =>
+                new IPAddress(BitConverter.GetBytes(IPAddress.HostToNetworkOrder((int)n.Network))) + "/" + n.Length)
+                .Distinct().ToArray();
+            return prefixes;
+        }
+
         internal static bool Eligible(NetworkInterfaceType type, uint medium, bool hardware, bool gateway)
         {
             const uint wireless = 1, nativeWifi = 9, bluetooth = 10, ethernet = 14;

@@ -10,28 +10,50 @@ namespace WGSplit
 {
     internal static partial class Tests
     {
-        static string TestPublicKey(string privateKey)
+        static string[] GeneratePeerKeys()
         {
-            var profile = Profile.Parse("[Interface]\nAddress = 10.91.0.2/32\nPrivateKey = " + privateKey +
-                "\n[Peer]\nPublicKey = " + Key() + "\nEndpoint = 127.0.0.1:51831\nAllowedIPs = 0.0.0.0/0\n");
-            string key;
-            using (var probe = new WireGuardAdapter("WGSplitTestKey"))
+            var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sing-box.exe"),
+                "generate wg-keypair") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+            using (var child = Process.Start(start))
             {
-                probe.Configure(profile, IPAddress.Loopback);
-                probe.Enable();
-                probe.Inspect(out key);
+                string output = child.StandardOutput.ReadToEnd();
+                Assert(child.WaitForExit(5000) && child.ExitCode == 0, "Generate ephemeral peer keys.");
+                var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                Assert(lines.Length == 2 && lines[0].StartsWith("PrivateKey: ") &&
+                    lines[1].StartsWith("PublicKey: "), "Read generated peer keys.");
+                var keys = new[] { lines[0].Substring(12), lines[1].Substring(11) };
+                return keys;
             }
-            return key;
+        }
+
+        static void CheckTunnelPayload(TcpListener sink)
+        {
+            using (var sender = new TcpClient())
+            {
+                Assert(sender.ConnectAsync(IPAddress.Parse("198.18.1.1"), 9001).Wait(6000), "TUN TCP timed out");
+                sender.GetStream().WriteByte(79);
+                var accept = sink.AcceptTcpClientAsync();
+                Assert(accept.Wait(8000), "No encrypted traffic received at local WireGuard peer");
+                using (var received = accept.Result)
+                {
+                    received.ReceiveTimeout = sender.ReceiveTimeout = 5000;
+                    Assert(received.GetStream().ReadByte() == 79, "Forwarded TCP payload");
+                    received.GetStream().WriteByte(80);
+                    Assert(sender.GetStream().ReadByte() == 80, "Returned TCP payload");
+                }
+            }
         }
 
         static void InstalledTunTests(IPAddress gateway)
         {
-            string server = Key(), client = Key(), secret = Key();
+            var server = GeneratePeerKeys();
+            var client = GeneratePeerKeys();
+            string secret = Key();
             var peer = new {
                 endpoints = new[] { new {
                     type = "wireguard", tag = "test", system = false, address = new[] { "10.91.0.1/32" },
-                    private_key = server, listen_port = 51831,
-                    peers = new[] { new { public_key = TestPublicKey(client), pre_shared_key = secret,
+                    private_key = server[0], listen_port = 51831,
+                    peers = new[] { new { public_key = client[1], pre_shared_key = secret,
                         allowed_ips = new[] { "10.91.0.2/32" } } }
                 } },
                 outbounds = new[] { new { type = "direct", tag = "local" } },
@@ -42,8 +64,8 @@ namespace WGSplit
                 } }
             };
             var request = new Request { Command = "connect", Id = Guid.NewGuid().ToString("N"),
-                Config = "[Interface]\nAddress = 10.91.0.2/24\nDNS = 8.8.8.8, 1.1.1.1\nPrivateKey = " + client +
-                    "\n[Peer]\nPublicKey = " + TestPublicKey(server) + "\nPresharedKey = " + secret +
+                Config = "[Interface]\nAddress = 10.91.0.2/24\nDNS = 8.8.8.8, 1.1.1.1\nPrivateKey = " + client[0] +
+                    "\n[Peer]\nPublicKey = " + server[1] + "\nPresharedKey = " + secret +
                     "\nAllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:51831\n",
                 Direct = "countries/1|vpn|RU=direct" };
             var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sing-box.exe"),
@@ -54,8 +76,7 @@ namespace WGSplit
                 try
                 {
                     sink.Start();
-                    remote.StandardInput.Write(new JavaScriptSerializer().Serialize(peer));
-                    remote.StandardInput.Close();
+                    TunEngine.WriteConfig(remote, new JavaScriptSerializer().Serialize(peer));
                     Assert(!remote.WaitForExit(500), "Local WireGuard peer failed to start.");
                     var state = Protocol.Send(request);
                     Assert(state.Routed && state.State == "on", "Installed TUN failed. " + state.Error);
@@ -63,26 +84,23 @@ namespace WGSplit
                         DirectRoutes.UsesTunnel(IPAddress.Parse("198.18.1.1"), TunEngine.Name), "TUN or LAN route missing.");
                     Assert(!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                         "WGSplit", "direct-routes.bin")), "Country routes staged in Windows.");
-                    using (var sender = new TcpClient())
-                    {
-                        Assert(sender.ConnectAsync(IPAddress.Parse("198.18.1.1"), 9001).Wait(6000), "TUN TCP timed out");
-                        sender.GetStream().WriteByte(79);
-                        var accept = sink.AcceptTcpClientAsync();
-                        Assert(accept.Wait(8000), "No encrypted traffic received at local WireGuard peer");
-                        using (var received = accept.Result)
-                        {
-                            received.ReceiveTimeout = sender.ReceiveTimeout = 5000;
-                            Assert(received.GetStream().ReadByte() == 79, "Forwarded TCP payload");
-                            received.GetStream().WriteByte(80);
-                            Assert(sender.GetStream().ReadByte() == 80, "Returned TCP payload");
-                        }
-                    }
+                    CheckTunnelPayload(sink);
                     Console.WriteLine("Installed TUN passed bidirectional WireGuard TCP with RU rules.");
                     request.Command = "switch";
                     request.ExpectedId = request.Id;
                     request.Direct = "countries/1|direct|RU=vpn";
                     state = Protocol.Send(request);
                     Assert(state.Routed && state.State == "on", "TUN restart with direct default failed. " + state.Error);
+                    request.Direct = null;
+                    state = Protocol.Send(request);
+                    Assert(state.Routed && state.State == "on", "Full VPN TUN failed. " + state.Error);
+                    CheckTunnelPayload(sink);
+                    request.Config = request.Config.Replace("0.0.0.0/0", "198.18.1.1/32");
+                    state = Protocol.Send(request);
+                    Assert(state.Routed && state.State == "on", "Subnet-only TUN failed. " + state.Error);
+                    Assert(!DirectRoutes.UsesTunnel(IPAddress.Parse("203.0.113.1")), "Subnet-only VPN captured unrelated IPv4.");
+                    CheckTunnelPayload(sink);
+                    Console.WriteLine("Installed TUN passed bidirectional WireGuard TCP for full VPN and subnet-only profiles.");
                 }
                 finally
                 {

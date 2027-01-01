@@ -36,7 +36,7 @@ try {
             }
         }
     }
-    if (!(Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") -or (Test-Path "$env:ProgramFiles\WireGuard\wireguard.exe")) { throw 'Standalone install failed.' }
+    if ((Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") -or (Test-Path "$env:ProgramFiles\WireGuard\wireguard.exe")) { throw 'Standalone install failed.' }
     if ((Get-Service WGSplitBroker).Status -ne 'Stopped') { throw 'NOSTART ignored' }
     if (Get-Process -Name WGSplit -ErrorAction SilentlyContinue) { throw 'Silent installation launched the desktop app.' }
     if ($env:REQUIRE_SIGNATURE -eq 'true') {
@@ -46,8 +46,6 @@ try {
             if (!$publisher -or $signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or
                 $signature.SignerCertificate.Thumbprint -ne $publisher) { throw "Invalid signature on $file" }
         }
-        $driver = Get-FileHash "$env:ProgramFiles\WGSplit\wireguard.dll"
-        if ($driver.Hash -ne (Get-FileHash build\wireguard.dll).Hash) { throw 'WireGuardNT changed during signing.' }
     }
     if ((Get-FileHash "$env:ProgramFiles\WGSplit\sing-box.exe").Hash -ne (Get-FileHash build\sing-box.exe).Hash) { throw 'TUN engine changed.' }
     Start-Service WGSplitBroker
@@ -83,7 +81,7 @@ if (Test-Path "$env:ProgramFiles\WGSplit\*.dpapi*") { throw 'Session data was le
 if (Get-Process -Name sing-box -ErrorAction SilentlyContinue) { throw 'Engine was left running.' }
 if (Test-Path "$env:ProgramFiles\WGSplit\sing-box.exe") { throw 'Engine was left behind.' }
 if (Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") { throw 'Driver library was left behind.' }
-if (Get-NetAdapter -Name 'WGSplit-781EC610' -ErrorAction SilentlyContinue) { throw 'Tunnel adapter was left behind.' }
+if (Get-NetAdapter -Name 'WGSplit-TUN' -ErrorAction SilentlyContinue) { throw 'Tunnel adapter was left behind.' }
 
 # Upgrade from the first release with in-app updates. Only run on the upstream release runner.
 if ($env:GITHUB_EVENT_NAME -in 'push','workflow_dispatch' -and $env:GITHUB_REPOSITORY_ID -eq '1519400590') {

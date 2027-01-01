@@ -2,12 +2,31 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.IO;
 using System.Web.Script.Serialization;
 
 namespace WGSplit
 {
     internal static class TunConfig
     {
+        static string Normalize(string cidr)
+        {
+            var parts = cidr.Split('/');
+            int length = int.Parse(parts[1]);
+            var bytes = IPAddress.Parse(parts[0]).GetAddressBytes();
+            for (int bit = length; bit < 32; bit++) bytes[bit / 8] &= (byte)~(128 >> (bit % 8));
+            string value = new IPAddress(bytes) + "/" + length;
+            return value;
+        }
+
+        internal static string[] CaptureRoutes(Profile profile, LocalNetworks lan)
+        {
+            var routes = profile.Full ? new[] { "0.0.0.0/1", "128.0.0.0/1" } :
+                profile.Routes.Split(',').Select(s => Normalize(s.Trim()))
+                    .Where(s => !lan.Overrides(s)).Distinct().ToArray();
+            return routes;
+        }
+
         static string Format(RoutingPolicy.Prefix p)
         {
             var bytes = BitConverter.GetBytes(IPAddress.HostToNetworkOrder((int)p.Network));
@@ -28,7 +47,8 @@ namespace WGSplit
                 .GroupBy(pair => pair[0]).ToDictionary(group => group.Key, group => group.First()[1]);
             var peer = new Dictionary<string, object> {
                 { "address", endpoint.ToString() }, { "port", int.Parse(profile.Endpoint.Split(':')[1]) },
-                { "allowed_ips", new[] { "0.0.0.0/0" } }, { "public_key", fields["PublicKey"] }
+                { "allowed_ips", profile.Routes.Split(',').Select(s => Normalize(s.Trim())).Distinct().ToArray() },
+                { "public_key", fields["PublicKey"] }
             };
             if (fields.ContainsKey("PresharedKey")) peer.Add("pre_shared_key", fields["PresharedKey"]);
             if (fields.ContainsKey("PersistentKeepalive"))
@@ -41,38 +61,63 @@ namespace WGSplit
                 listen_port = fields.ContainsKey("ListenPort") ? int.Parse(fields["ListenPort"]) : 0
             };
 
-            // Windows retains the more specific connected LAN routes. The two /1s capture other IPv4 traffic.
+            var capture = CaptureRoutes(profile, lan);
+            if (capture.Length == 0) throw new InvalidDataException("Profile routes only cover directly connected networks.");
+            var resolvers = profile.Dns == "System default" ? new IPAddress[0] :
+                profile.Dns.Split(',').Select(s => IPAddress.Parse(s.Trim())).Distinct().ToArray();
+            // The TUN interface itself uses a subnet separate from the peer's WireGuard addresses.
             var choices = new[] { "172.31.254.1", "10.254.254.1", "192.168.254.1", "198.18.254.1" };
             string address = choices.First(a => !lan.Contains(IPAddress.Parse(a)) &&
-                !profile.Addresses.Contains(a) && !policy.Resolvers.Contains(IPAddress.Parse(a)));
+                !profile.Addresses.Contains(a) && !resolvers.Contains(IPAddress.Parse(a)));
+            bool useDns = resolvers.Length > 0;
             var tun = new {
                 type = "tun", tag = "capture", interface_name = TunEngine.Name, stack = "gvisor",
-                address = new[] { address + "/30" }, auto_route = true, strict_route = true, mtu,
-                route_address = new[] { "0.0.0.0/1", "128.0.0.0/1" }, dns_mode = "hijack"
+                address = new[] { address + "/30" }, auto_route = true, strict_route = useDns, mtu,
+                route_address = capture, route_exclude_address = lan.Prefixes(),
+                dns_mode = useDns ? "hijack" : "disabled"
             };
 
-            string fallback = policy.Rules.DefaultDirect ? "direct" : "wg";
-            string exception = policy.Rules.DefaultDirect ? "wg" : "direct";
-            var rules = new List<object> { new { port = 53, action = "hijack-dns" } };
-            AddPrefixes(rules, policy.Exceptions, exception);
-            AddPrefixes(rules, policy.DefaultPrefixes, fallback);
-            var domains = policy.Rules.Routes.Where(r => r.Value != policy.Rules.DefaultDirect)
-                .Select(r => "." + (r.Key == "GB" ? "uk" : r.Key.ToLowerInvariant())).ToArray();
-            if (domains.Length > 0) rules.Add(new { domain_suffix = domains, action = "route", outbound = exception });
+            string fallback = policy != null && policy.Rules.DefaultDirect ? "direct" : "wg";
+            var rules = new List<object>();
+            if (useDns) rules.Add(new { port = 53, action = "hijack-dns" });
+            if (policy != null)
+            {
+                string exception = policy.Rules.DefaultDirect ? "wg" : "direct";
+                AddPrefixes(rules, policy.Exceptions, exception);
+                AddPrefixes(rules, policy.DefaultPrefixes, fallback);
+                var domains = policy.Rules.Routes.Where(r => r.Value != policy.Rules.DefaultDirect)
+                    .SelectMany(r => r.Key == "GB" ? new[] { ".gb", ".uk" } : new[] { "." + r.Key.ToLowerInvariant() }).ToArray();
+                if (domains.Length > 0) rules.Add(new { domain_suffix = domains, action = "route", outbound = exception });
+            }
 
-            var servers = policy.Resolvers.Select((ip, index) => new {
-                type = "udp", tag = "dns" + index, server = ip.ToString(), detour = lan.Contains(ip) ? "direct" : "wg"
-            }).ToArray();
-            var config = new {
-                log = new { disabled = true },
-                endpoints = new[] { wg }, inbounds = new[] { tun },
-                outbounds = new[] { new { type = "direct", tag = "direct" } },
-                dns = new { servers, final = "dns0", strategy = "ipv4_only", reverse_mapping = true },
-                route = new { auto_detect_interface = true, rules, final = fallback }
+            var config = new Dictionary<string, object> {
+                { "log", new { disabled = true } },
+                { "endpoints", new[] { wg } }, { "inbounds", new[] { tun } },
+                { "outbounds", new[] { new { type = "direct", tag = "direct" } } },
+                { "route", new { auto_detect_interface = true, rules, final = fallback } }
             };
+            if (useDns)
+            {
+                var servers = resolvers.Select((ip, index) => new {
+                    type = "udp", tag = "dns" + index, server = ip.ToString(),
+                    detour = !lan.Contains(ip) && (policy != null || profile.Full || capture.Any(prefix => Includes(prefix, ip))) ? "wg" : "direct"
+                }).ToArray();
+                config.Add("dns", new { servers, final = "dns0", strategy = "ipv4_only", reverse_mapping = policy != null });
+            }
             var serializer = new JavaScriptSerializer { MaxJsonLength = 32 * 1024 * 1024 };
             string json = serializer.Serialize(config);
             return json;
+        }
+
+        static bool Includes(string cidr, IPAddress ip)
+        {
+            var parts = cidr.Split('/');
+            var address = ip.GetAddressBytes();
+            var network = IPAddress.Parse(parts[0]).GetAddressBytes();
+            int length = int.Parse(parts[1]);
+            for (int i = 0; i < length; i++)
+                if (((address[i / 8] ^ network[i / 8]) & (128 >> (i % 8))) != 0) return false;
+            return true;
         }
     }
 }

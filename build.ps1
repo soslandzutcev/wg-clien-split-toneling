@@ -16,7 +16,6 @@ try {
         $content = Get-Content -Raw -Encoding UTF8 $template
         $content.Replace('@VERSION@', "$version.0") | Set-Content -Encoding UTF8 $target
     }
-    & ./tools/WireGuardNT.ps1
     & ./tools/TunEngine.ps1
     & ./tools/Icon.ps1
     $desktop = @('src\Desktop\Updates\*.cs','/r:System.Net.Http.dll','/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',

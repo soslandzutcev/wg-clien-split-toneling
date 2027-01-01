@@ -46,6 +46,20 @@ namespace WGSplit
             return up;
         }
 
+        internal static void WriteConfig(Process child, string config)
+        {
+            // Write UTF-8 bytes directly. Process.StandardInput may use an encoding with a BOM.
+            byte[] data = Profile.Utf8.GetBytes(config);
+            try
+            {
+                using (var input = child.StandardInput.BaseStream)
+                {
+                    if (!input.WriteAsync(data, 0, data.Length).Wait(15000)) throw new TimeoutException();
+                }
+            }
+            finally { Array.Clear(data, 0, data.Length); }
+        }
+
         public void Start(string config)
         {
             if (Ready()) throw new IOException("TUN already active.");
@@ -63,10 +77,7 @@ namespace WGSplit
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             // The child cannot start routing until the job owns it and stdin closes.
-            var input = process.StandardInput;
-            var write = input.WriteAsync(config);
-            if (!write.Wait(15000)) throw new TimeoutException();
-            input.Close();
+            WriteConfig(process, config);
             var timer = Stopwatch.StartNew();
             while (Running && timer.ElapsedMilliseconds < 15000)
             {

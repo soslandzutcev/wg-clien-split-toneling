@@ -158,7 +158,7 @@ namespace WGSplit
             string note = p == null ? "Import a file or add an IPv4 profile manually." :
                 p.Full ? "Full IPv4 tunnel  ·  LAN direct  ·  External IPv6 blocked" :
                 "LAN direct  ·  Other traffic outside profile routes bypasses the VPN.";
-            bool routed = active ? state.Routed : p != null && p.Direct != null;
+            bool routed = p != null && p.Direct != null;
             string summary = routed && p != null && p.Direct != null ? CountryRules.Read(p.Direct).Summary() : "Profile routes";
             if (routed) note = "Country rules   ·   LAN direct   ·   External IPv6 blocked";
             Find<TextBlock>("PolicySummary").Text = p == null ? "Choose a profile first" : summary;
@@ -166,12 +166,12 @@ namespace WGSplit
             Find<Button>("EditRoutes").IsEnabled = editable;
             Find<Button>("SettingsRoutes").IsEnabled = editable;
             if ((busy || active) && Find<StackPanel>("Editor").Visibility == Visibility.Visible) Navigate(false);
-            Find<TextBlock>("Badge").Text = routed ? "TUN PREVIEW   /   IPv4" : "WIREGUARD   /   IPv4";
+            Find<TextBlock>("Badge").Text = "TUN PREVIEW   /   IPv4";
             if (state.State == "on" && state.Routed)
             {
                 title = "TUN active";
                 subtitle = "WireGuard handshake unavailable";
-                note = "TUN preview   ·   VPN statistics unavailable   ·   IPv6 blocked";
+                note = "VPN statistics unavailable   ·   " + (p != null && p.Full ? "External IPv6 blocked" : "Profile routes only");
             }
             else if (state.State == "on")
             {
@@ -188,7 +188,7 @@ namespace WGSplit
             else if (state.State == "pending") { title = "Starting tunnel"; subtitle = "Waiting for WireGuard."; }
             else if (state.State == "unknown") { title = "Status unavailable"; subtitle = "Check the WG Split service."; note = state.Error; }
             else if (state.State == "checking") { title = "Checking status"; subtitle = "Contacting the local service…"; }
-            else if (missing) { title = "Repair required"; subtitle = "WireGuardNT is missing."; action = "Get WG Split"; }
+            else if (missing) { title = "Repair required"; subtitle = "TUN engine is missing."; action = "Get WG Split"; }
             else if (p != null) subtitle = "Ready to connect.";
             if (busy) { title = pending; subtitle = "Applying network settings…"; }
             Find<TextBlock>("Headline").Text = title;

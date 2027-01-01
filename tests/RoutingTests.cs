@@ -28,10 +28,8 @@ namespace WGSplit
                 !lan.Overrides("192.168.0.0/16"), "Preserve more specific connected routes");
             var split = Profile.Parse(p.Config.Replace("0.0.0.0/0",
                 "192.168.5.2/32, 192.168.5.0/24, 10.7.0.0/28, 10.7.0.16/28, 172.16.10.0/24"));
-            var routes = AdapterNetwork.TunnelRoutes(split, null, lan);
+            var routes = TunConfig.CaptureRoutes(split, lan);
             Assert(routes.SequenceEqual(new[] { "10.7.0.16/28", "172.16.10.0/24" }), "Exclude only LAN destinations");
-            var policy = new RoutingPolicy(p, "countries/1|vpn|IS=direct");
-            Assert(!AdapterNetwork.TunnelRoutes(p, policy, lan).Contains("10.7.0.1/32"), "On-link DNS stays local");
             Assert(lan.Overrides(0xC0A80580, 25) && !lan.Overrides(0xC0A80600, 24), "Country prefix overlap");
             LocalNetworks.Capture();
         }
@@ -46,9 +44,8 @@ namespace WGSplit
             Assert(policy.IsDirect(IPAddress.Parse("203.0.113.255")), "CIDR upper boundary");
             Assert(!policy.IsDirect(IPAddress.Parse("203.0.114.0")), "Outside CIDR");
             Assert(policy.Rules.HostIsDirect("Example.RU.") && !policy.Rules.HostIsDirect("notru.com"), "Suffix match");
-            var routes = AdapterNetwork.TunnelRoutes(p, policy, new LocalNetworks());
-            Assert(routes.Contains("0.0.0.0/1") && routes.Contains("128.0.0.0/1") &&
-                routes.Contains("10.7.0.1/32") && p.Full, "Session-only routes and resolver");
+            var routes = TunConfig.CaptureRoutes(p, new LocalNetworks());
+            Assert(routes.SequenceEqual(new[] { "0.0.0.0/1", "128.0.0.0/1" }) && p.Full, "Full IPv4 capture");
             foreach (string invalid in new[] { "", "0.0.0.0/0", "127.0.0.1/32", "203.0.113.1/24", ranges + "\n203.0.113.0/25" })
             {
                 try { new RoutingPolicy(p, invalid); throw new Exception("Invalid policy accepted."); }
@@ -73,8 +70,7 @@ namespace WGSplit
                 "sing-box.exe"), "check -c stdin") { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true };
             using (var check = System.Diagnostics.Process.Start(engineStart))
             {
-                check.StandardInput.Write(tunJson);
-                check.StandardInput.Close();
+                TunEngine.WriteConfig(check, tunJson);
                 Assert(check.WaitForExit(15000) && check.ExitCode == 0, "Validate generated TUN configuration");
             }
             Assert(first.IsDirect(ru) && !first.IsDirect(iceland), "IPv4 country routes");
@@ -84,7 +80,8 @@ namespace WGSplit
             Assert(second.IsDirect(ru) && !second.IsDirect(iceland), "VPN exception");
             Assert(second.IsDirect(IPAddress.Parse("203.0.113.1")) && !second.IsDirect(second.Resolvers[0]), "DNS forced through VPN");
             Assert(second.Rules.HostIsDirect("a.ru") && !second.Rules.HostIsDirect("a.is"), "Country DNS");
-            Assert(AdapterNetwork.TunnelRoutes(p, second, new LocalNetworks()).Length == 0, "Direct default suppresses WireGuard routes");
+            string reverseConfig = TunConfig.Create(p, second, new LocalNetworks(), IPAddress.Loopback);
+            Assert(reverseConfig.Contains("\"final\":\"direct\""), "Reverse country routing uses default Direct");
             Assert(Country.All.Count == 250 && Country.All["US"].Count > 20000, "Embedded country database");
             foreach (var invalid in new[] { "countries/1|vpn|", "countries/1|vpn|XX=vpn", "countries/1|vpn|IS=vpn,IS=direct", "countries/1|vpn|IS=invalid" })
             {

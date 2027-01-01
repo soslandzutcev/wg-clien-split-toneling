@@ -25,10 +25,6 @@
             <File Id="License" Source="LICENSE" Name="WG-Split-LICENSE.txt"/>
             <File Id="Library" Source="build\WGSplit.Core.dll" KeyPath="yes"/>
           </Component>
-          <Component Id="WireGuardNT" Guid="F34AAE97-41FF-49AB-9055-1234A9F299FB" Win64="yes">
-            <File Id="DriverLibrary" Source="build\wireguard.dll" KeyPath="yes"/>
-            <File Id="DriverLicense" Source="build\WireGuardNT-LICENSE.txt"/>
-          </Component>
           <Component Id="TunEngine" Guid="809D4885-0C23-409B-BAC4-07A6F2356E64" Win64="yes">
             <File Id="TunExecutable" Source="build\sing-box.exe" KeyPath="yes"/>
             <File Id="TunLicense" Source="build\sing-box-LICENSE.txt"/>
@@ -50,7 +46,6 @@
     <Feature Id="Client" Title="WG Split" Level="1">
       <ComponentRef Id="Desktop"/>
       <ComponentRef Id="Core"/>
-      <ComponentRef Id="WireGuardNT"/>
       <ComponentRef Id="Broker"/>
       <ComponentRef Id="TunEngine"/>
     </Feature>
