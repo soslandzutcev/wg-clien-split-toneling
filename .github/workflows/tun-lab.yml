@@ -1,0 +1,25 @@
+name: TUN routing lab
+on:
+  push:
+    branches: [experiment/tun-routing]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  routing:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build country data and run existing tests
+        shell: powershell
+        run: .\build.ps1 -SkipInstaller
+      - name: Test TUN and WireGuard with disposable peers
+        shell: pwsh
+        env:
+          LAB_HOST: ${{ runner.environment }}
+        run: ./experiments/tun/Run.ps1
