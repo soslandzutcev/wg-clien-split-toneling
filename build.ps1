@@ -11,7 +11,7 @@ try {
     New-Item -ItemType Directory -Force -Path build,dist | Out-Null
     & ./tools/WireGuardNT.ps1
     & ./tools/Icon.ps1
-    $desktop = @('/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
+    $desktop = @('src\Desktop\Updates\*.cs','/r:System.Net.Http.dll','/r:System.ServiceProcess.dll','/r:System.Xaml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll',
         "/lib:$framework\WPF",'/r:PresentationCore.dll','/r:PresentationFramework.dll','/r:WindowsBase.dll',
         '/resource:src\Desktop\CountrySearch.ru.txt,CountrySearch.ru.txt',
         '/resource:src\Desktop\Main.xaml,Main.xaml','/resource:build\Emblem.png,Emblem.png',

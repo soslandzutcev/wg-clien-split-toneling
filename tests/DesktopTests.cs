@@ -116,7 +116,20 @@ namespace WGSplit
             view.FitDetails(800);
             view.Navigate(true);
             Assert(view.Find<StackPanel>("Preferences").Visibility == Visibility.Visible, "Settings");
+            var installed = typeof(App).Assembly.GetName().Version;
+            view.PaintUpdate(installed, null, false, false, "You're up to date.");
+            Assert(view.Find<Button>("GetUpdate").Visibility == Visibility.Collapsed &&
+                view.Find<Button>("CheckUpdates").IsEnabled, "Manual check without update");
+            var newer = new Version(installed.Major, installed.Minor, installed.Build + 1);
+            view.PaintUpdate(installed, newer, false, false, "Last check: today");
+            Assert(view.Find<Border>("UpdateDot").Visibility == Visibility.Visible &&
+                (string)view.Find<Button>("GetUpdate").Content == "Download", "New version ready to download");
             Snapshot(view, "settings");
+            view.PaintUpdate(installed, newer, true, true, "Verifying…");
+            Assert(!view.Find<Button>("CheckUpdates").IsEnabled && !view.Find<Button>("GetUpdate").IsEnabled,
+                "Prevent duplicate update operations");
+            view.PaintUpdate(installed, newer, true, false, "SHA-256 verified. Ready to install.");
+            Assert((string)view.Find<Button>("GetUpdate").Content == "Install update", "Manual installation");
             using (var idle = App.LoadIcon("WGSplit.ico"))
             using (var online = App.LoadIcon("Connected.ico"))
             {

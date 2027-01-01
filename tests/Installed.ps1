@@ -59,3 +59,29 @@ if (Get-Service -Name 'WGSplitBroker','WireGuardTunnel$WGSplit-781EC610' -ErrorA
 if (Test-Path "$env:ProgramFiles\WGSplit\*.dpapi*") { throw 'Session data was left behind.' }
 if (Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") { throw 'Driver library was left behind.' }
 if (Get-NetAdapter -Name 'WGSplit-781EC610' -ErrorAction SilentlyContinue) { throw 'Tunnel adapter was left behind.' }
+
+# Upgrade from the last release without an update checker. Only run on the upstream release runner.
+if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REPOSITORY_ID -eq '1519400590') {
+    $old = Join-Path $env:RUNNER_TEMP 'WGSplit-v0.4.2-x64.msi'
+    $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.4.2/WGSplit-v0.4.2-x64.msi"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $old
+    if ((Get-FileHash $old -Algorithm SHA256).Hash -ne '0400BF81D27147B6B1C5D17324E22D96E7B663E086D64F3182F3EB49DF4FF4C0') {
+        throw 'Unexpected previous installer.'
+    }
+    Invoke-Msi '/i' $old 'NOSTART=1'
+    $exe = "$env:ProgramFiles\WGSplit\WGSplit.exe"
+    if ((Get-Item $exe).VersionInfo.FileVersion -ne '0.4.2.0') { throw 'Old version missing.' }
+    $profileDir = Join-Path $env:LOCALAPPDATA 'WGSplit\Profiles'
+    New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
+    $sample = Join-Path $profileDir ("{0:N}.profile" -f [Guid]::NewGuid())
+    Set-Content -LiteralPath $sample -Value 'upgrade-test' -Encoding ASCII
+    Invoke-Msi '/i' $package 'NOSTART=1'
+    try {
+        $expected = (Get-Item build\WGSplit.exe).VersionInfo.FileVersion
+        if ((Get-Item $exe).VersionInfo.FileVersion -ne $expected) { throw 'MSI upgrade failed.' }
+        if ((Get-Content -LiteralPath $sample) -ne 'upgrade-test') { throw 'Local profile changed.' }
+        if ((Get-ItemPropertyValue $prefs.PSPath Hidden) -ne 1) { throw 'Desktop preferences changed.' }
+        Start-Service WGSplitBroker
+        Write-Host "Upgrade from 0.4.2.0 to $expected preserved profile files and settings."
+    } finally { Invoke-Msi '/x' $package }
+}

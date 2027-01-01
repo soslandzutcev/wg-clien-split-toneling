@@ -119,6 +119,8 @@ jobs:
           cat > notes.md <<'NOTES'
           Download **INSTALLER_NAME** for Windows 10 or 11 x64. WireGuardNT is included. No separate WireGuard installation is required. SIGNING_STATUS [Code signing policy](https://github.com/soslandzutcev/wg-clien-split-toneling#code-signing-policy)
 
+          **Settings → Updates** checks stable releases every three days. **Check now** runs a manual check. Download and installation require separate clicks. Install v0.5.0 manually to enable this feature on older clients.
+
           Leave **Launch WG Split** checked to start the app after installation. This does not connect the VPN.
 
           Directly connected Wi-Fi, Ethernet and Bluetooth PAN subnets stay local, including on-link DNS servers. Other private networks follow your VPN routes. Reconnect after changing networks to refresh local exclusions.

@@ -58,6 +58,7 @@ namespace WGSplit
             LoadSettings();
             StartBrokerIfNeeded();
             SetupTray();
+            SetupUpdates();
             view.Editor.Apply += SetRouting;
             view.Power.Click += delegate { Toggle(); };
             BindManualEntry();

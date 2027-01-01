@@ -38,6 +38,11 @@ namespace WGSplit
         {
             try
             {
+                if (args.Length == 1 && args[0] == "--probe-release")
+                {
+                    ProbeRelease();
+                    return 0;
+                }
                 if (args.Length == 1 && args[0] == "--installed")
                 {
                     InstalledTests();
@@ -96,6 +101,7 @@ namespace WGSplit
                     Assert(!File.ReadAllText(vault.PathFor(p.Id)).Contains(key), "No clear text key");
                 }
                 finally { File.Delete(vault.PathFor(p.Id)); }
+                UpdateTests();
                 TrafficTests();
                 DesktopTests(p);
                 Console.WriteLine("Passed {0} checks.", count);
