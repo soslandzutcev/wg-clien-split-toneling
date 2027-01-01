@@ -38,6 +38,7 @@ namespace WGSplit
         {
             try
             {
+                TunEngine.PrepareConfigInput();
                 if (args.Length == 1 && args[0] == "--probe-release")
                 {
                     ProbeRelease();

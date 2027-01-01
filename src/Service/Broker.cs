@@ -22,7 +22,11 @@ namespace WGSplit
             AutoLog = false;
         }
 
-        public static void Main() { Run(new Broker()); }
+        public static void Main()
+        {
+            TunEngine.PrepareConfigInput();
+            Run(new Broker());
+        }
 
         protected override void OnStart(string[] args)
         {

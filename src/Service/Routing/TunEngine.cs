@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
@@ -58,6 +59,14 @@ namespace WGSplit
                 }
             }
             finally { Array.Clear(data, 0, data.Length); }
+        }
+
+        internal static void PrepareConfigInput()
+        {
+            // .NET Framework creates and flushes its stdin writer before returning the process.
+            // BOM-free UTF-16LE tells Console to skip SetConsoleCP, which requires an attached console.
+            // WriteConfig uses the raw stream, so the child receives UTF-8.
+            Console.InputEncoding = new UnicodeEncoding(false, false);
         }
 
         public void Start(string config)
