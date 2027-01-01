@@ -118,6 +118,8 @@ namespace WGSplit
             Assert(view.Find<StackPanel>("Preferences").Visibility == Visibility.Visible, "Settings");
             var updates = new UpdateDisplay(view);
             var installed = typeof(App).Assembly.GetName().Version;
+            Assert(view.Find<TextBlock>("AppVersion").Text.StartsWith("WG Split " + installed.ToString(3) + " "),
+                "Settings version matches the assembly");
             updates.Paint(installed, null, false, false, DateTime.UtcNow, "You're up to date.");
             Assert(updates.Find<Button>("GetUpdate").Visibility == Visibility.Collapsed &&
                 updates.Find<Button>("CheckUpdates").IsEnabled, "Manual check without update");

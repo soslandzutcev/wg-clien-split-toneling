@@ -1,0 +1,4 @@
+using System.Reflection;
+[assembly: AssemblyVersion("@VERSION@")]
+[assembly: AssemblyFileVersion("@VERSION@")]
+[assembly: AssemblyProduct("WG Split")]

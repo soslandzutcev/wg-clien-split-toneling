@@ -18,6 +18,24 @@ function Invoke-Msi([string]$Operation, [string]$Path, [string]$Options) {
 $package = (Resolve-Path 'dist\WGSplit-x64.msi').Path
 Invoke-Msi '/i' $package 'NOSTART=1'
 try {
+    if ($env:GITHUB_REF_TYPE -eq 'tag') {
+        $expected = ($env:GITHUB_REF_NAME -split '-',2)[0].Substring(1)
+        $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
+        $database = $windowsInstaller.OpenDatabase($package, 0)
+        $query = $database.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductVersion'")
+        $query.Execute()
+        if ($query.Fetch().StringData(1) -ne $expected) { throw "MSI version differs from $expected." }
+        $query.Close()
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($query)
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($database)
+        foreach ($file in 'WGSplit.exe','WGSplitBroker.exe','WGSplit.Core.dll') {
+            $binary = Get-Item "$env:ProgramFiles\WGSplit\$file"
+            if ($binary.VersionInfo.FileVersion -ne "$expected.0" -or
+                [Reflection.AssemblyName]::GetAssemblyName($binary.FullName).Version.ToString() -ne "$expected.0") {
+                throw "Version mismatch in $file for $expected."
+            }
+        }
+    }
     if (!(Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") -or (Test-Path "$env:ProgramFiles\WireGuard\wireguard.exe")) { throw 'Standalone install failed.' }
     if ((Get-Service WGSplitBroker).Status -ne 'Stopped') { throw 'NOSTART ignored' }
     if (Get-Process -Name WGSplit -ErrorAction SilentlyContinue) { throw 'Silent installation launched the desktop app.' }

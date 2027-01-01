@@ -65,6 +65,8 @@ namespace WGSplit
         {
             using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 Window = (Window)XamlReader.Load(xaml);
+            Find<TextBlock>("AppVersion").Text = "WG Split " + typeof(App).Assembly.GetName().Version.ToString(3) +
+                "  ·  Windows x64  ·  WireGuardNT";
             Window.MaxHeight = SystemParameters.WorkArea.Height;
             FitDetails(Window.MaxHeight);
             Window.SizeChanged += delegate {

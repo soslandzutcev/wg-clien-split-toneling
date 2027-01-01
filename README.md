@@ -97,6 +97,21 @@ Profiles are encrypted with Windows DPAPI for the current user under `%LOCALAPPD
 
 Choose **Show details → Remove** to delete a saved profile and its traffic totals. When connected with several profiles, select which one to remove. Removing the active profile asks for confirmation before disconnecting. Removing another profile leaves the tunnel running. Quit the app and uninstall **WG Split** from Windows Settings. Original files, remaining user profiles and any independent installation of WireGuard for Windows are retained.
 
+## Publish a release
+
+Commit and push your changes to `main` first. From a clean checkout on `main`, use Windows PowerShell:
+
+```powershell
+.\release.cmd patch -WhatIf
+.\release.cmd patch
+```
+
+The first command previews the next stable tag. The second pushes that tag to origin and starts the release workflow. Use `minor` or `major` to reset the lower components to zero. The script reads stable tags on origin and never commits files or replaces existing tags.
+
+A tag push also works directly. The tag supplies the numeric version for the desktop app, service, core library, manifest and MSI. Settings reads the assembly version. The runner checks installed versions against the tag before publication. Prerelease suffixes only affect the release name and channel. Use a distinct numeric version for each installable upgrade.
+
+For a local preview use `.\build.ps1 -Tag v0.5.4`. Without a tag the build uses the highest reachable stable tag or 0.0.0 when no tags are available.
+
 ## Build and test
 
 Run Windows PowerShell 5.1 from the repository root on x64 Windows with .NET Framework 4.8 or later.
@@ -115,7 +130,7 @@ The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64*
 
 ## Code signing policy
 
-Current releases through v0.5.2 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
+Current releases through v0.5.3 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
 
 The repository owner [soslandzutcev](https://github.com/soslandzutcev) maintains the code, reviews contributions and is responsible for approving signing requests. The [setup guide](installer/Signing.md) describes the approval and signature checks.
 
