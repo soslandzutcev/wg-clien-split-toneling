@@ -103,3 +103,23 @@ try {
         Remove-Item -LiteralPath (Join-Path $lab $file) -Force -ErrorAction SilentlyContinue
     }
 }
+
+# Run last so the bulk notification backlog cannot affect the TUN measurements.
+$info = [Diagnostics.ProcessStartInfo]::new((Resolve-Path build/WGSplit.Tests.exe).Path,'--route-baseline')
+$info.UseShellExecute = $false
+$info.RedirectStandardInput = $true
+$info.RedirectStandardOutput = $true
+$control = [Diagnostics.Process]::Start($info)
+try {
+    $ready = $control.StandardOutput.ReadLineAsync()
+    if (!$ready.Wait(60000) -or $ready.Result -ne 'Ready') { throw 'Baseline failed to stage routes' }
+    $active = @(Get-NetRoute -AddressFamily IPv4 -RouteMetric 347 | Where-Object DestinationPrefix -like '198.18.*').Count
+    Write-Host "Baseline OS routes=$active"
+    if ($active -ne $ru.Count) { throw 'Unexpected route count' }
+    Measure-LabIdle $control
+} finally {
+    if (!$control.HasExited) { $control.StandardInput.Close() }
+    if (!$control.WaitForExit(60000) -or $control.ExitCode) { throw 'Baseline failed to exit cleanly' }
+}
+if (Get-NetRoute -AddressFamily IPv4 -RouteMetric 347 -ErrorAction SilentlyContinue |
+        Where-Object DestinationPrefix -like '198.18.*') { throw 'Baseline route cleanup failed' }

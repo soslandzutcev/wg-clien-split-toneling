@@ -43,6 +43,11 @@ namespace WGSplit
                     ProbeRelease();
                     return 0;
                 }
+                if (args.Length == 1 && args[0] == "--route-baseline")
+                {
+                    RouteBaseline();
+                    return 0;
+                }
                 if (args.Length == 1 && args[0] == "--installed")
                 {
                     InstalledTests();

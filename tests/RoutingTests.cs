@@ -100,6 +100,22 @@ namespace WGSplit
             }
         }
 
+        static void RouteBaseline()
+        {
+            Assert(Environment.GetEnvironmentVariable("LAB_HOST") == "github-hosted" &&
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true", "Requires disposable CI");
+            int count = Country.All["RU"].Count;
+            var generated = Enumerable.Range(1, count).Select(i => "198.18." + (i / 256) + "." + (i % 256) + "/32");
+            var profile = new Profile { Routes = "0.0.0.0/0", Dns = "1.1.1.1" };
+            var plan = new RoutingPolicy(profile, string.Join("\n", generated));
+            using (var staged = new DirectRoutes(plan, LocalNetworks.Capture()))
+            {
+                staged.Stage();
+                Console.WriteLine("Ready");
+                Console.ReadLine();
+            }
+        }
+
         static void InstalledPolicyTests(string config)
         {
             var local = LocalNetworks.Capture();
