@@ -52,7 +52,7 @@ namespace WGSplit
             var peer = new {
                 endpoints = new[] { new {
                     type = "wireguard", tag = "test", system = false, address = new[] { "10.91.0.1/32" },
-                    private_key = server[0], listen_port = 51831,
+                    private_key = server[0], listen_port = 51831, inet4_bind_address = "127.0.0.1",
                     peers = new[] { new { address = "127.0.0.1", port = 51832, public_key = client[1], pre_shared_key = secret,
                         allowed_ips = new[] { "10.91.0.2/32" } } }
                 } },
