@@ -24,6 +24,8 @@ namespace WGSplit
                 Assert(first.Active && first.ReusedRoutes == 0 && !DirectRoutes.UsesTunnel(old), "Initial direct policy");
                 var idle = Protocol.Send(disconnect);
                 Assert(!idle.Active && idle.Retained && !idle.Routed, "Retain only static routes on disconnect");
+                Thread.Sleep(6000);
+                Assert(Protocol.Send(new Request { Command = "status" }).Retained, "Stable gateway keeps idle routes");
                 var warm = Protocol.Send(connect);
                 Assert(warm.Active && warm.ReusedRoutes == 2, "Reconnect reuses both prefixes");
                 Assert(Protocol.Send(clear).Active, "Clear command leaves an active VPN alone");
@@ -36,6 +38,21 @@ namespace WGSplit
                 Assert(!off.Active && !off.Retained, "Default disconnect clears routes");
                 Assert(Protocol.Send(connect).ReusedRoutes == 0 && Protocol.Send(disconnect).Retained, "Cold reconnect");
                 Assert(!Protocol.Send(clear).Retained, "Disable retention while disconnected");
+                Assert(Protocol.Send(connect).Active && Protocol.Send(disconnect).Retained, "Retain before path change");
+                // Change only the route to the gateway monitor's documentation address.
+                // The rest of the runner keeps its ordinary internet access.
+                var probe = Profile.Parse("[Interface]\nAddress = 192.0.2.2/32\nPrivateKey = " + Key() +
+                    "\n[Peer]\nPublicKey = " + Key() + "\nEndpoint = 127.0.0.1:51828\nAllowedIPs = 192.0.2.1/32\n");
+                string stage = "";
+                try
+                {
+                    Tunnel.Start(probe, null, LocalNetworks.Capture(), Guid.NewGuid().ToString("N"), ref stage);
+                    Thread.Sleep(6500);
+                    var changed = Protocol.Send(new Request { Command = "status" });
+                    Assert(changed.State == "off" && !changed.Retained, "Changed gateway probe invalidates idle routes");
+                }
+                finally { Tunnel.Stop(); }
+                Console.WriteLine("Idle route cleanup after a simulated gateway change verified.");
                 Assert(Protocol.Send(connect).Active && Protocol.Send(disconnect).Retained, "Retain before service stop");
                 using (var service = new System.ServiceProcess.ServiceController(Protocol.Service))
                 {

@@ -10,6 +10,8 @@ permissions:
 jobs:
   benchmark:
     runs-on: windows-2022
+    env:
+      BUILD_TAG: v0.5.6-routes.1
     timeout-minutes: 12
     defaults:
       run:
@@ -18,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: .\build.ps1
+      - run: .\build.ps1 -Tag $env:BUILD_TAG
       - name: Compare cold and warm routes on a disposable host
         env:
           WG_TEST_ENV: ${{ runner.environment }}
