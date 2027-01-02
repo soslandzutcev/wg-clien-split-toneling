@@ -44,6 +44,9 @@ namespace WGSplit
             diagnostics.Apply(report);
             Assert(report.DnsCheck == "skipped" && !report.Diagnostics.Contains("private.test") &&
                 report.Diagnostics.EndsWith("DNS exchange failed."), "Direct DNS is not proof of VPN and raw logs stay private");
+            var collision = Profile.Parse(p.Config.Replace("DNS = 10.7.0.1", "DNS = 172.31.254.2"));
+            string nonOverlapping = TunConfig.Create(collision, null, new LocalNetworks(), IPAddress.Loopback);
+            Assert(!nonOverlapping.Contains("172.31.254.1/30"), "Protect the virtual DNS listener subnet");
             string ranges = "203.0.113.0/24\n192.0.2.128/25";
             var policy = new RoutingPolicy(p, ranges);
             Assert(policy.IsDirect(IPAddress.Parse("192.0.2.128")), "CIDR lower boundary");

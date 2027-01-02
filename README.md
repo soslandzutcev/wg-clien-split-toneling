@@ -1,5 +1,7 @@
 # WG Split — WireGuard client for Windows
 
+> **Experimental TUN branch** · [Preview instructions and limits](experiments/tun/README.md). This build uses sing-box with Wintun. The sections below describe the stable WireGuardNT client.
+
 [![Windows build](https://github.com/soslandzutcev/wg-clien-split-toneling/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/soslandzutcev/wg-clien-split-toneling/actions/workflows/windows.yml)
 
 WG Split is a [WireGuard](https://www.wireguard.com/) VPN client for Windows with **country-based split tunneling**. Search for a country, choose **Direct** or **VPN**, and set a default route for destinations that match no rule. Country rules use an offline GeoIP database.

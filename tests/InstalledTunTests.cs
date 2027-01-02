@@ -130,6 +130,7 @@ namespace WGSplit
                 Config = "[Interface]\nAddress = 10.91.0.2/24\nListenPort = 51832\nPrivateKey = " + client[0] +
                     "\n[Peer]\nPublicKey = " + server[1] + "\nPresharedKey = " + secret +
                     "\nAllowedIPs = 198.18.1.1/32\nEndpoint = " + transport + ":51831\n" };
+            if (!loopback) request.Config = request.Config.Replace("ListenPort = 51832\n", "");
             var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sing-box.exe"),
                 "run -c stdin") { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true };
             using (var dns = new TunDnsServer())
@@ -152,7 +153,7 @@ namespace WGSplit
                     Console.WriteLine("Installed TUN passed bidirectional WireGuard TCP for the subnet-only profile.");
                     request.Command = "switch";
                     request.ExpectedId = request.Id;
-                    request.Config = request.Config.Replace("[Peer]", "DNS = 198.19.1.53\n[Peer]")
+                    request.Config = request.Config.Replace("[Peer]", "DNS = 198.19.1.53, 198.19.1.54\n[Peer]")
                         .Replace("198.18.1.1/32", "0.0.0.0/0, ::/0");
                     CheckFullTunnel(request, sink, dns);
                     request.Direct = "countries/1|vpn|RU=direct";

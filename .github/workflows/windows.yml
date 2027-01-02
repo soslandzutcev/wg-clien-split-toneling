@@ -173,7 +173,11 @@ jobs:
 
           All profiles use the bundled sing-box 1.14.13 process. Open **Edit routes** to configure countries and the default route. Profiles without country rules capture only the destinations in AllowedIPs. The preview processes captured Direct traffic locally and keeps country prefixes in memory.
 
-          **TUN active** means the virtual interface is running. Peer handshake and VPN-only traffic counters are unavailable in this preview. The first configured DNS resolver is used. Domain matching depends on observed DNS. Test on a noncritical machine. There is no independent kill switch.
+          The service selects the WireGuard transport interface before TUN startup. Reconnect after changing networks. The first DNS resolver in the profile is used.
+
+          **Settings → TUN diagnostics** shows the route policy, DNS path and startup result. For VPN DNS, a root NS query checks whether the resolver replies through the tunnel. A timeout shows **Check VPN**. A resolver that refuses root queries can also trigger a warning. Profiles with system or Direct DNS skip this check. Raw engine logs are discarded.
+
+          **TUN active** indicates interface readiness. The DNS result is a startup observation only. Live handshake and VPN-only counters are unavailable. Domain matching depends on observed DNS. There is no independent kill switch. Test on a noncritical machine.
 
           [sing-box source and build files](https://github.com/SagerNet/sing-box/tree/v1.14.13) · [Corresponding source archive](https://github.com/SagerNet/sing-box/archive/refs/tags/v1.14.13.tar.gz) · [Upstream GPL license](https://github.com/SagerNet/sing-box/blob/v1.14.13/LICENSE)
 

@@ -71,8 +71,11 @@ namespace WGSplit
                 profile.Dns.Split(',').Select(s => IPAddress.Parse(s.Trim())).Distinct().ToArray();
             // The TUN interface itself uses a subnet separate from the peer's WireGuard addresses.
             var choices = new[] { "172.31.254.1", "10.254.254.1", "192.168.254.1", "198.18.254.1" };
-            string address = choices.First(a => !lan.Contains(IPAddress.Parse(a)) &&
-                !profile.Addresses.Contains(a) && !resolvers.Contains(IPAddress.Parse(a)));
+            var assigned = profile.Addresses.Split(',').Select(a => IPAddress.Parse(a.Trim().Split('/')[0]));
+            var reserved = assigned.Concat(resolvers).Concat(new[] { endpoint }).ToArray();
+            string address = choices.FirstOrDefault(a => !reserved.Any(ip => Includes(a + "/30", ip)) &&
+                !lan.Contains(IPAddress.Parse(a)) && !lan.Overrides(a + "/30"));
+            if (address == null) throw new InvalidDataException("No TUN subnet available.");
             bool useDns = resolvers.Length > 0;
             var viaVpn = resolvers.Select(ip => !lan.Contains(ip) &&
                 (policy != null || profile.Full || capture.Any(prefix => Includes(prefix, ip)))).ToArray();
