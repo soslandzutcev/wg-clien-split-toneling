@@ -4,25 +4,12 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 
 namespace WGSplit
 {
     // Match on-link networks only. A remote RFC 1918 network can still be a VPN destination.
     internal sealed class LocalNetworks
     {
-        // Windows x64 MIB_IF_ROW2. The physical medium distinguishes Bluetooth PAN
-        // from the generic Ethernet interface type exposed by many PAN drivers.
-        [StructLayout(LayoutKind.Explicit, Size = 1352)]
-        struct InterfaceRow
-        {
-            [FieldOffset(8)] public uint Index;
-            [FieldOffset(1140)] public uint PhysicalMedium;
-            [FieldOffset(1152)] public byte Flags;
-        }
-
-        [DllImport("iphlpapi.dll")] static extern uint GetIfEntry2(ref InterfaceRow row);
-
         struct Subnet
         {
             public uint Index, Network, Mask;
@@ -57,7 +44,7 @@ namespace WGSplit
                     || nic.Name == Tunnel.Name) continue;
                 var props = nic.GetIPProperties();
                 var row = new InterfaceRow { Index = (uint)props.GetIPv4Properties().Index };
-                bool known = GetIfEntry2(ref row) == 0;
+                bool known = InterfaceRow.TryRead(ref row);
                 bool gateway = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork &&
                     !g.Address.Equals(IPAddress.Any));
                 if (!Eligible(nic.NetworkInterfaceType, row.PhysicalMedium, known && (row.Flags & 1) != 0, gateway))

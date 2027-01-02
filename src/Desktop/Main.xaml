@@ -113,7 +113,7 @@
               </StackPanel>
             </Button>
             <StackPanel Name="SessionTraffic" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
-                        Margin="6,0,4,0" ToolTip="VPN session totals and average speed over the last 3 seconds" Visibility="Collapsed">
+                        Margin="6,0,4,0" ToolTip="VPN + Direct through TUN · Session totals and 3-second average speed" Visibility="Collapsed">
               <TextBlock Text="↓" Foreground="#137653" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
               <StackPanel Width="86" Margin="4,0,0,0">
                 <TextBlock Name="SessionRx" FontSize="13" FontWeight="SemiBold"/>
@@ -160,7 +160,7 @@
                   <Grid.RowDefinitions>
                     <RowDefinition Height="24"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/>
                   </Grid.RowDefinitions>
-                  <TextBlock Text="SAVED TOTALS" ToolTip="Previous VPN totals. The TUN engine does not report VPN-only traffic." Style="{StaticResource Label}"/>
+                  <TextBlock Text="VPN + DIRECT" ToolTip="Traffic through TUN. Earlier versions counted VPN traffic only." Style="{StaticResource Label}"/>
                   <TextBlock Grid.Column="1" Text="↓ Received" Foreground="#137653" HorizontalAlignment="Right" FontWeight="SemiBold"/>
                   <TextBlock Grid.Column="2" Text="↑ Sent" Foreground="#A12131" HorizontalAlignment="Right" FontWeight="SemiBold"/>
                   <TextBlock Grid.Row="1" Text="Today" Foreground="#75646B"/>

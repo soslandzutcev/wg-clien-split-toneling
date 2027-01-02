@@ -42,7 +42,9 @@ Review the endpoint, local address, allowed IPs and DNS servers before choosing 
 
 When the first configured DNS resolver uses WireGuard, WG Split sends a root NS query through the TUN listener at startup. A reply confirms DNS reachability at that point. A resolver that refuses root queries can trigger a warning. Profiles with system or Direct DNS skip this check. See [TUN diagnostics and tests](experiments/tun/README.md) for details.
 
-Live handshake timestamps, VPN-only speeds and traffic counters are unavailable with this engine. **Show details → Saved totals** displays any historical counters recorded by earlier versions. Removing a profile also removes its saved totals.
+**VPN + Direct** counts bytes through Wintun in both directions. The compact view shows session totals and speeds averaged over three seconds. **Show details** lists per-profile totals for today, the current month and all time. Traffic that bypasses the adapter, including directly attached LAN traffic, is excluded. Totals from older versions include only the VPN traffic those versions recorded.
+
+The service keeps counters in memory, saving changes about once an hour, near local midnight and at disconnect. Removing a profile clears its saved totals. Live WireGuard handshake timestamps are unavailable.
 
 ### System tray
 

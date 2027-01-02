@@ -181,7 +181,7 @@ namespace WGSplit
                     title = "Check VPN";
                     subtitle = "See Settings for diagnostics.";
                 }
-                note = "VPN statistics unavailable   ·   " + (p != null && p.Full ? "External IPv6 blocked" : "Profile routes only");
+                note = (state.CountersUnavailable ? "Traffic counters unavailable" : "VPN + Direct traffic") + "   ·   " + (p != null && p.Full ? "External IPv6 blocked" : "Profile routes only");
             }
             else if (state.State == "on")
             {

@@ -24,6 +24,15 @@ namespace WGSplit
             meter.ResetSession();
             t = meter.Read(date.AddDays(2), 50, 5);
             Assert(t.TotalRx == 352 && t.TotalTx == 96, "Reconnection");
+            var tun = new TunTraffic();
+            var sample = new Status { State = "on", Routed = true };
+            tun.Observe(8000, 9000, null);
+            tun.Observe(8020, 9070, sample);
+            Assert(sample.Received == 20 && sample.Sent == 70, "Only traffic since TUN startup counts");
+            tun.Observe(8020, 9070, sample);
+            Assert(sample.Received == 20 && sample.Sent == 70, "Repeated TUN samples");
+            tun.Observe(3, 9090, sample);
+            Assert(sample.Received == 23 && sample.Sent == 90, "Independent adapter counter reset");
             var bytes = meter.Encode();
             t = TrafficMeter.Decode(id, bytes).Read(date.AddDays(3), 0, 0);
             Assert(t.TotalRx == 352 && t.MonthTx == 26 && t.TodayRx == 0, "Encrypted totals after restart");

@@ -170,7 +170,7 @@ jobs:
 
           Download **INSTALLER_NAME** or open **Settings → Updates → Check now**. For a manual upgrade, disconnect the VPN and exit WG Split before installing. Your profiles and settings are preserved. No separate WireGuard installation is needed.
 
-          **Upgrading from v0.5.x** · Country prefixes now stay in memory instead of being installed individually in Windows. VPN-only traffic totals and speeds no longer update with the new engine. Previously saved totals are retained.
+          **Upgrading from v0.5.x** · Country prefixes now stay in memory instead of being installed individually in Windows. Session traffic and speeds include both VPN and Direct traffic through the TUN. Local traffic outside the adapter is excluded. Historical totals retain the VPN bytes recorded by earlier versions.
 
           All profiles use the bundled sing-box 1.14.13 process. Open **Edit routes** to configure countries and the default route. Profiles without country rules capture only the destinations in AllowedIPs. The engine handles captured Direct connections locally. Directly connected LAN subnets stay outside the TUN.
 
@@ -178,7 +178,7 @@ jobs:
 
           **Settings → TUN diagnostics** shows the route policy, DNS path and startup result. For VPN DNS, a root NS query checks whether the resolver replies through the tunnel. A timeout shows **Check VPN**. A resolver that refuses root queries can also trigger a warning. Profiles with system or Direct DNS skip this check. Raw engine logs are discarded.
 
-          **TUN active** indicates interface readiness. The DNS result is a startup observation only. Live handshake and VPN-only counters are unavailable. Domain matching depends on observed DNS. Full IPv4 profiles block external IPv6. There is no independent kill switch.
+          **TUN active** indicates interface readiness. The DNS result is a startup observation only. Live handshake timestamps are unavailable. Domain matching depends on observed DNS. Full IPv4 profiles block external IPv6. There is no independent kill switch.
 
           [sing-box source and build files](https://github.com/SagerNet/sing-box/tree/v1.14.13) · [Corresponding source archive](https://github.com/SagerNet/sing-box/archive/refs/tags/v1.14.13.tar.gz) · [Upstream GPL license](https://github.com/SagerNet/sing-box/blob/v1.14.13/LICENSE)
 

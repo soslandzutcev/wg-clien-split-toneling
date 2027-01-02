@@ -36,8 +36,8 @@ namespace WGSplit
             var other = Protocol.Send(new Request { Command = "status", Id = Guid.NewGuid().ToString("N") });
             Assert(other.Usage != null && other.Usage.TotalRx == 0 && other.Usage.TotalTx == 0, "Fresh profile starts empty");
             var saved = Protocol.Send(new Request { Command = "status", Id = id });
-            Assert(saved.Usage != null && saved.Usage.TotalRx == 0 && saved.Usage.TotalTx == 0 &&
-                saved.Received == 0 && saved.Sent == 0, "TUN does not report fabricated traffic totals");
+            Assert(saved.Usage != null && saved.Usage.ProfileId == id &&
+                saved.Received == 0 && saved.Sent == 0, "Inactive profile has no live session counters");
             Protocol.Send(new Request { Command = "forget", Id = id });
             var empty = Protocol.Send(new Request { Command = "status", Id = id });
             Assert(empty.Usage.TotalTx == 0 && empty.Usage.TotalRx == 0, "Profile removal clears traffic");

@@ -14,6 +14,7 @@ namespace WGSplit
     {
         public const string Name = "WGSplit-TUN";
         public readonly TunDiagnostics Health = new TunDiagnostics();
+        public readonly TunTraffic Traffic = new TunTraffic();
         Process process;
         JobHandle job;
 
@@ -95,6 +96,7 @@ namespace WGSplit
             {
                 if (Ready() && !process.WaitForExit(350))
                 {
+                    Traffic.Sample(null);
                     Health.Start();
                     return;
                 }

@@ -25,7 +25,7 @@ namespace WGSplit
 
         public void UpdateSpeed(Status status, double now)
         {
-            if (status == null || status.State != "on") speed.Clear();
+            if (status == null || status.State != "on" || status.CountersUnavailable) speed.Clear();
             else speed.Add(status, now);
             SetVolume("RateRx", speed.Down, "/s");
             SetVolume("RateTx", speed.Up, "/s");
@@ -41,7 +41,7 @@ namespace WGSplit
 
         public void PaintTraffic(Profile profile, Status status)
         {
-            bool online = status.State == "on" && !status.Routed;
+            bool online = status.State == "on" && !status.CountersUnavailable;
             Find<StackPanel>("SessionTraffic").Visibility = online ? Visibility.Visible : Visibility.Collapsed;
             if (online)
             {

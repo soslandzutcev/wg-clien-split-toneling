@@ -80,6 +80,16 @@ namespace WGSplit
             var report = WaitForCheck();
             Assert(report.DnsCheck == "verified" && report.Handshake == 0, "Startup check failed: " + report.Diagnostics);
             Console.WriteLine("Installed {0} verified the startup DNS check.", label);
+            for (int i = 0; i < 20 && (report.Received <= state.Received || report.Sent <= state.Sent); i++)
+            {
+                Thread.Sleep(100);
+                report = Protocol.Send(new Request { Command = "status" });
+            }
+            Assert(!report.CountersUnavailable && report.Received > state.Received && report.Sent > state.Sent &&
+                report.Usage != null && report.Usage.ProfileId == request.Id &&
+                report.Usage.TotalRx >= report.Received && report.Usage.TotalTx >= report.Sent,
+                label + " did not count traffic through Wintun.");
+            Console.WriteLine("Installed {0} counted TUN RX={1} TX={2} bytes.", label, report.Received, report.Sent);
         }
 
         static Status WaitForCheck()
@@ -158,6 +168,16 @@ namespace WGSplit
                     CheckFullTunnel(request, sink, dns);
                     request.Direct = "countries/1|vpn|RU=direct";
                     CheckFullTunnel(request, sink, dns);
+                    var usage = Protocol.Send(new Request { Command = "status" }).Usage;
+                    var stopped = Protocol.Send(new Request { Command = "disconnect", ExpectedId = request.Id });
+                    Assert(!stopped.Active && stopped.Usage.TotalRx >= usage.TotalRx && stopped.Usage.TotalTx >= usage.TotalTx &&
+                        stopped.Sent == 0 && stopped.Received == 0, "Session closed with profile totals");
+                    Protocol.Send(new Request { Command = "status", Id = Guid.NewGuid().ToString("N") });
+                    var saved = Protocol.Send(new Request { Command = "status", Id = request.Id });
+                    Assert(saved.Usage.TotalRx == stopped.Usage.TotalRx && saved.Usage.TotalTx == stopped.Usage.TotalTx,
+                        "Saved TUN totals survive profile changes");
+                    Console.WriteLine("Verified saved TUN totals after disconnect.");
+                    request.Command = "connect";
                     if (loopback)
                     {
                         remote.Kill();

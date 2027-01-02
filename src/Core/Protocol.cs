@@ -21,7 +21,7 @@ namespace WGSplit
         public string State = "off", Id = "", Error = "";
         public long Handshake, Received, Sent;
         public Traffic Usage;
-        public bool Routed;
+        public bool Routed, CountersUnavailable;
         public string DnsCheck, Diagnostics;
         public bool Connected
         {

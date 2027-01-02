@@ -87,9 +87,14 @@ namespace WGSplit
             view.Paint(profile, new Status { State = "on" }, "Switching");
             Assert(!view.Import.IsEnabled && !view.Find<Button>("SaveProfile").IsEnabled, "Wait for switch before saving");
             var now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
-            view.Paint(profile, new Status { State = "on", Routed = true }, null);
+            view.Paint(profile, new Status { State = "on", Routed = true, Received = 2048, Sent = 70 }, null);
             Assert(view.Find<TextBlock>("Headline").Text == "TUN active" &&
-                view.Find<StackPanel>("SessionTraffic").Visibility == Visibility.Collapsed, "TUN does not claim handshake or VPN counters");
+                view.Find<StackPanel>("SessionTraffic").Visibility == Visibility.Visible &&
+                view.Find<TextBlock>("SessionRx").Text == "2.05 KB" && view.Find<TextBlock>("SessionTx").Text == "70 B" &&
+                view.Find<TextBlock>("Note").Text.Contains("VPN + Direct"), "Combined counters without a handshake claim");
+            view.Paint(profile, new Status { State = "on", Routed = true, CountersUnavailable = true }, null);
+            Assert(view.Find<StackPanel>("SessionTraffic").Visibility == Visibility.Collapsed,
+                "Hide session counters when Windows cannot read the adapter");
             view.Paint(profile, new Status { State = "on", Routed = true, DnsCheck = "timeout", Diagnostics = "No VPN DNS reply." }, null);
             Assert(view.Find<TextBlock>("Headline").Text == "Check VPN" &&
                 view.Find<TextBox>("Diagnostics").Text == "No VPN DNS reply.", "Unreachable TUN peer warning");

@@ -235,6 +235,7 @@ namespace WGSplit
             if (command == "status" && state.State == "on" && before.State == "on" && state.Id == before.Id &&
                 state.Handshake == before.Handshake && before.Routed == state.Routed &&
                 state.Diagnostics == before.Diagnostics && state.DnsCheck == before.DnsCheck &&
+                state.CountersUnavailable == before.CountersUnavailable &&
                 state.Connected == (connectedIcon == tray.Icon))
                 view.PaintTraffic(Selected, state);
             else Update();

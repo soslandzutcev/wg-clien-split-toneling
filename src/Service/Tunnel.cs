@@ -43,6 +43,7 @@ namespace WGSplit
                 result.Routed = true;
                 engine.Health.Apply(result);
                 result.State = engine.Running ? "on" : "failed";
+                if (result.State == "on") engine.Traffic.Sample(result);
                 return result;
             }
             if (!Installed) result.State = "missing";
