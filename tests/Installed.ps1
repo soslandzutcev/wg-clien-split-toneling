@@ -98,28 +98,42 @@ if (Test-Path "$env:ProgramFiles\WGSplit\sing-box.exe") { throw 'Engine was left
 if (Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") { throw 'Driver library was left behind.' }
 if (Get-NetAdapter -Name 'WGSplit-TUN' -ErrorAction SilentlyContinue) { throw 'Tunnel adapter was left behind.' }
 
-# Upgrade from the first release with in-app updates. Only run on the upstream release runner.
-if ($env:GITHUB_EVENT_NAME -in 'push','workflow_dispatch' -and $env:GITHUB_REPOSITORY_ID -eq '1519400590') {
-    $old = Join-Path $env:RUNNER_TEMP 'WGSplit-v0.5.0-x64.msi'
-    $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v0.5.0/WGSplit-v0.5.0-x64.msi"
+# Run upgrades only on disposable upstream runners. Untagged CI builds can
+# share the last stable version, so skip equal or newer baselines.
+function Test-InstallerUpgrade([string]$Tag, [string]$Digest) {
+    $expected = (Get-Item build\WGSplit.exe).VersionInfo.FileVersion
+    $previous = ($Tag -split '-',2)[0].Substring(1) + '.0'
+    if ([version]$expected -le [version]$previous) { return }
+    $name = "WGSplit-$Tag-x64.msi"
+    $old = Join-Path $env:RUNNER_TEMP $name
+    $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$Tag/$name"
     Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $old
-    if ((Get-FileHash $old -Algorithm SHA256).Hash -ne 'BDD40D0CC85B71B5A7184ECA6FCEDEC2D8BDB7618BFE4C5B9B9E7FD2A467BFD0') {
+    if ((Get-FileHash $old -Algorithm SHA256).Hash -ne $Digest) {
         throw 'Unexpected previous installer.'
     }
     Invoke-Msi '/i' $old 'NOSTART=1'
     $exe = "$env:ProgramFiles\WGSplit\WGSplit.exe"
-    if ((Get-Item $exe).VersionInfo.FileVersion -ne '0.5.0.0') { throw 'Old version missing.' }
+    if ((Get-Item $exe).VersionInfo.FileVersion -ne $previous) { throw 'Old version missing.' }
     $profileDir = Join-Path $env:LOCALAPPDATA 'WGSplit\Profiles'
     New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
     $sample = Join-Path $profileDir ("{0:N}.profile" -f [Guid]::NewGuid())
     Set-Content -LiteralPath $sample -Value 'upgrade-test' -Encoding ASCII
     Invoke-Msi '/i' $package 'NOSTART=1'
     try {
-        $expected = (Get-Item build\WGSplit.exe).VersionInfo.FileVersion
+        if (Test-Path "$env:ProgramFiles\WGSplit\wireguard.dll") { throw 'Legacy engine remained after upgrade.' }
+        if ((Get-FileHash "$env:ProgramFiles\WGSplit\sing-box.exe").Hash -ne (Get-FileHash build\sing-box.exe).Hash) {
+            throw 'Unexpected engine after upgrade.'
+        }
         if ((Get-Item $exe).VersionInfo.FileVersion -ne $expected) { throw 'MSI upgrade failed.' }
         if ((Get-Content -LiteralPath $sample) -ne 'upgrade-test') { throw 'Local profile changed.' }
         if ((Get-ItemPropertyValue $prefs.PSPath Hidden) -ne 1) { throw 'Desktop preferences changed.' }
         Start-Service WGSplitBroker
-        Write-Host "Upgrade from 0.5.0.0 to $expected preserved profile files and settings."
+        Write-Host "Upgrade from $Tag to $expected preserved profile files and settings."
     } finally { Invoke-Msi '/x' $package }
+}
+
+if ($env:GITHUB_EVENT_NAME -in 'push','workflow_dispatch' -and $env:GITHUB_REPOSITORY_ID -eq '1519400590') {
+    Test-InstallerUpgrade 'v0.5.0' 'BDD40D0CC85B71B5A7184ECA6FCEDEC2D8BDB7618BFE4C5B9B9E7FD2A467BFD0'
+    Test-InstallerUpgrade 'v0.5.4' 'E900063EFDF6EB29D525681159490FE7F145247A8BE085CF07E3657CEE68824E'
+    Test-InstallerUpgrade 'v0.5.7-tun.2' '3A62BFD3F63B9FD2611DE94455E67ADF4B8340C7EEA917B70EDB46BD4FA533C8'
 }

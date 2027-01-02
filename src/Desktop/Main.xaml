@@ -160,7 +160,7 @@
                   <Grid.RowDefinitions>
                     <RowDefinition Height="24"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/>
                   </Grid.RowDefinitions>
-                  <TextBlock Text="VPN TRAFFIC" Style="{StaticResource Label}"/>
+                  <TextBlock Text="SAVED TOTALS" ToolTip="Previous VPN totals. The TUN engine does not report VPN-only traffic." Style="{StaticResource Label}"/>
                   <TextBlock Grid.Column="1" Text="↓ Received" Foreground="#137653" HorizontalAlignment="Right" FontWeight="SemiBold"/>
                   <TextBlock Grid.Column="2" Text="↑ Sent" Foreground="#A12131" HorizontalAlignment="Right" FontWeight="SemiBold"/>
                   <TextBlock Grid.Row="1" Text="Today" Foreground="#75646B"/>

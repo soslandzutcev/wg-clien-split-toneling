@@ -1,4 +1,4 @@
-WG Split TUN preview runs the unmodified sing-box 1.14.13 executable as a separate process.
+WG Split runs the unmodified sing-box 1.14.13 executable as a separate process.
 Copyright (C) 2022 by nekohasekai <contact-sagernet@sekai.icu>
 GNU General Public License version 3 or later. See sing-box-LICENSE.txt and GPL-3.0.txt.
 
@@ -8,4 +8,4 @@ https://github.com/SagerNet/sing-box/tree/v1.14.13
 Upstream binary release:
 https://github.com/SagerNet/sing-box/releases/tag/v1.14.13
 
-This independent preview is not affiliated with or endorsed by the upstream project.
+WG Split is not affiliated with or endorsed by the upstream project.

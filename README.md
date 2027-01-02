@@ -1,20 +1,18 @@
 # WG Split — WireGuard client for Windows
 
-> **Experimental TUN branch** · [Preview instructions and limits](experiments/tun/README.md). This build uses sing-box with Wintun. The sections below describe the stable WireGuardNT client.
-
 [![Windows build](https://github.com/soslandzutcev/wg-clien-split-toneling/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/soslandzutcev/wg-clien-split-toneling/actions/workflows/windows.yml)
 
 WG Split is a [WireGuard](https://www.wireguard.com/) VPN client for Windows with **country-based split tunneling**. Search for a country, choose **Direct** or **VPN**, and set a default route for destinations that match no rule. Country rules use an offline GeoIP database.
 
-Manage profiles from the desktop or system tray. Windows selects the outgoing interface before traffic reaches the tunnel. WG Split Service controls the bundled WireGuardNT adapter directly.
+Manage profiles from the desktop or system tray. Starting with v0.6.0, WG Split uses Wintun and the bundled sing-box engine. The engine classifies connections in memory, keeping thousands of country prefixes out of the Windows routing table.
 
 **For Windows 10 and 11 x64.** Each profile supports one IPv4 peer. One tunnel can run at a time. Choose between the routes in your profile and country rules for direct and VPN traffic. There is no independent kill switch.
 
 ## Install
 
-1. Check that .NET Framework 4.8 or later is available. Starting with v0.3.0, the MSI includes WireGuardNT. You do not need to install WireGuard for Windows.
-2. Download the versioned Windows installer (for example, `WGSplit-v0.5.2-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
-3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.5.2-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
+1. Check that .NET Framework 4.8 or later is available. The MSI includes the VPN engine. You do not need to install WireGuard for Windows.
+2. Download the versioned Windows installer (for example, `WGSplit-v0.6.0-x64.msi`) from the [latest release](https://github.com/soslandzutcev/wg-clien-split-toneling/releases/latest). See [all releases](https://github.com/soslandzutcev/wg-clien-split-toneling/releases) for other versions.
+3. Check the release notes for the signing status. Compare the output of `Get-FileHash .\WGSplit-v0.6.0-x64.msi` (substitute the downloaded filename) in PowerShell with the SHA-256 checksum attached to the same release.
 4. Run the downloaded MSI and approve installation of **WG Split Service**. Leave **Launch WG Split** checked and click **Finish** to start the app, or clear it and open the app later from the Start menu. Launching the app does not connect a VPN. Silent installation does not launch the desktop app.
 
 ## Updates
@@ -35,18 +33,16 @@ Review the endpoint, local address, allowed IPs and DNS servers before choosing 
 | Status | Meaning |
 | --- | --- |
 | Disconnected | WG Split has no active tunnel. |
-| Tunnel active | The tunnel service is running. No recent handshake has been observed. An idle peer may be silent. |
-| Connected | The peer completed a handshake within the last three minutes. This alone does not verify internet access. |
-| Repair required | Repair the WG Split installation to restore the bundled library. |
+| TUN active | The virtual interface is running. Check **Settings → TUN diagnostics** for the result of the startup DNS check. |
+| Check VPN | The startup DNS check failed. The interface remains active. Check the peer and DNS server or disconnect. |
+| Repair required | Repair the WG Split installation to restore the bundled engine. |
 | Status unavailable | Check that WG Split Service is running and that you are using the installing account. |
 
-### VPN traffic
+### DNS checks and traffic totals
 
-The compact window shows received (↓) and sent (↑) bytes for the current VPN session. Below each counter, the transfer rate in bytes per second uses a rolling three-second average. After a connection or window restore, the rate uses the available samples until three seconds have elapsed. **Show details** lists both directions for today, the current calendar month and all time for the selected profile. Units are decimal (1 MB = 1,000,000 bytes). These are WireGuardNT peer counters. They exclude direct traffic and may include tunnel overhead.
+When the first configured DNS resolver uses WireGuard, WG Split sends a root NS query through the TUN listener at startup. A reply confirms DNS reachability at that point. A resolver that refuses root queries can trigger a warning. Profiles with system or Direct DNS skip this check. See [TUN diagnostics and tests](experiments/tun/README.md) for details.
 
-The visible window updates once per second while connected. The service keeps totals in memory even when the desktop app closes. It saves changed totals approximately hourly, near local midnight and at session end. A crash can lose the latest interval. Traffic around midnight is attributed to the day of the sample. Tracking starts with v0.4.0.
-
-Each profile has one DPAPI-protected record scoped to the installing account under `HKLM\SOFTWARE\WGSplit\Usage`. Removing a profile clears its record. Reimporting creates a new profile with zero totals.
+Live handshake timestamps, VPN-only speeds and traffic counters are unavailable with this engine. **Show details → Saved totals** displays any historical counters recorded by earlier versions. Removing a profile also removes its saved totals.
 
 ### System tray
 
@@ -77,9 +73,9 @@ Use IPv4 CIDR notation for addresses and routes, IPv4 literals for DNS, and a ho
 
 At connection time WG Split detects directly attached IPv4 subnets on active Wi-Fi, Ethernet and Bluetooth PAN adapters. Windows routes those destinations locally, including when a profile contains an overlapping subnet or host route. This applies to profile routes and both country defaults. Reconnect after changing local networks to refresh the exclusions.
 
-For example, with a local `192.168.1.0/24` LAN, the router at `192.168.1.1` stays direct. A remote `192.168.2.0/24` network can still use the VPN. If both sides use the same address, the local device takes priority. WG Split does not exclude all private addresses. Local traffic is outside the VPN and its byte counters.
+For example, with a local `192.168.1.0/24` LAN, the router at `192.168.1.1` stays direct. A remote `192.168.2.0/24` network can still use the VPN. If both sides use the same address, the local device takes priority. WG Split does not exclude all private addresses. Local traffic stays outside the VPN.
 
-Full IPv4 sessions use two /1 routes and block external IPv6 through Windows Firewall. More specific Windows routes can still take precedence. WG Split does not enforce the WireGuard for Windows firewall policy.
+Full IPv4 sessions capture both halves of IPv4 space with local exclusions and block external IPv6 through Windows Firewall. More specific Windows routes can still take precedence. WG Split does not enforce the WireGuard for Windows firewall policy.
 
 ### Split tunneling by country
 
@@ -91,11 +87,11 @@ Full IPv4 sessions use two /1 routes and block external IPv6 through Windows Fir
 
 For example, set the default to **VPN** and Russia to **Direct** to route Russian addresses directly. For a VPN only for Iceland, set the default to **Direct** and Iceland to **VPN**. The rule editor uses the bundled [server-country IPv4 database](https://github.com/sapics/ip-location-db/tree/3d58ec6a6d9ce765dc7bb017f8e5d655232f4c3a/server-country) under [PDDL](https://opendatacommons.org/licenses/pddl/1-0/). Existing RU profiles keep their original list until you save new rules. The editor allows up to 150,000 exception prefixes.
 
-Windows applies routes to all processes. Explicit country IP rules take priority over country domain suffixes observed by the managed DNS resolver. A configured DNS server on a directly attached subnet is reached locally. Other configured DNS servers stay on the VPN. External IPv6 unicast is blocked during a country session. This requires Windows Firewall, a Wi-Fi, Ethernet or Bluetooth PAN gateway and free TCP and UDP port 53 on loopback. DNS caches, encrypted DNS, shared IPs, existing routes and inaccurate country data can affect the path. There is no independent kill switch during startup, switching or a failure.
+The TUN engine handles captured traffic for all applications, including Direct connections. Explicit country IP rules take priority over country domain suffixes observed by the managed DNS resolver. The first configured DNS resolver is used. It stays local on a directly attached subnet and otherwise uses WireGuard. External IPv6 unicast is blocked during a country session. This requires Windows Firewall and a Wi-Fi, Ethernet or Bluetooth PAN route to the peer. DNS caches, encrypted DNS, shared IPs, existing routes and inaccurate country data can affect the path. There is no independent kill switch during startup, switching or a failure.
 
 ### Local data and removal
 
-Profiles are encrypted with Windows DPAPI for the current user under `%LOCALAPPDATA%\WGSplit\Profiles`. The service passes the session configuration to WireGuardNT in memory. The original file stays where you imported it. Keep it private and out of version control.
+Profiles are encrypted with Windows DPAPI for the current user under `%LOCALAPPDATA%\WGSplit\Profiles`. The service passes the session configuration to sing-box over its standard input. The original file stays where you imported it. Keep it private and out of version control.
 
 Choose **Show details → Remove** to delete a saved profile and its traffic totals. When connected with several profiles, select which one to remove. Removing the active profile asks for confirmation before disconnecting. Removing another profile leaves the tunnel running. Quit the app and uninstall **WG Split** from Windows Settings. Original files, remaining user profiles and any independent installation of WireGuard for Windows are retained.
 
@@ -107,7 +103,7 @@ GitHub calculates the next version from the highest stable tag. After tests pass
 
 A tag push also works directly. The tag supplies the numeric version for the desktop app, service, core library, manifest and MSI. Settings reads the assembly version. The runner checks installed versions against the tag before publication. Prerelease suffixes only affect the release name and channel. Use a distinct numeric version for each installable upgrade.
 
-For a local preview use `.\build.ps1 -Tag v0.5.4`. Without a tag the build uses the highest reachable stable tag or 0.0.0 when no tags are available.
+For a local preview use `.\build.ps1 -Tag v0.6.0`. Without a tag the build uses the highest reachable stable tag or 0.0.0 when no tags are available.
 
 ## Build and test
 
@@ -117,9 +113,9 @@ Run Windows PowerShell 5.1 from the repository root on x64 Windows with .NET Fra
 .\build.ps1
 ```
 
-The script compiles the desktop client, service and shared library, runs local tests and creates `dist\WGSplit-x64.msi`. It downloads and verifies a pinned country dataset for offline use. The build checks the [WireGuardNT 1.1 archive](https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip) SHA-256 and the DLL publisher signature. The MSI installs the unmodified x64 library and its license (WireGuardNT-LICENSE.txt). It also downloads WiX 3.14.1 on the first packaging run and checks the archive's SHA-256 digest. Use `.\build.ps1 -SkipInstaller` to compile and run local tests without downloading WiX. Local tests use generated profiles and leave the network unchanged.
+The script compiles the desktop client, service and shared library, runs local tests and creates `dist\WGSplit-x64.msi`. It downloads and verifies a pinned country dataset for offline use. The build verifies the pinned [sing-box 1.14.13 archive](https://github.com/SagerNet/sing-box/releases/tag/v1.14.13) using SHA-256. The MSI includes the original executable, license and notices. It also downloads WiX 3.14.1 on the first packaging run and checks the archive's SHA-256 digest. Use `.\build.ps1 -SkipInstaller` to compile and run local tests without downloading WiX. Local tests use generated profiles and leave the network unchanged.
 
-[GitHub Actions](.github/workflows/windows.yml) runs on pushes to `main`, version tags, pull requests and manual dispatch. The installation tests use a disposable Windows runner, the standalone MSI, two local WireGuardNT peers and test routes. They exercise tray startup, service communication, tunnel creation, a WireGuard handshake, profile switching, route staging, disconnection and uninstall. Upstream push builds also test an MSI upgrade from v0.5.0 on the disposable runner. A remote peer, internet routing and leak prevention require separate network tests.
+[GitHub Actions](.github/workflows/windows.yml) tests the installed client on disposable Windows runners. Tests cover tray startup, service communication, WireGuard TCP and UDP, Windows DNS, an offline peer, switching, cleanup and upgrades from earlier stable and TUN preview versions. The [routing lab](experiments/tun/README.md) checks both directions of country routing.
 
 ### Publishing builds
 
@@ -127,7 +123,7 @@ The workflow uploads the MSI and its SHA-256 checksum as **WG-Split-Windows-x64*
 
 ## Code signing policy
 
-Current releases through v0.5.3 are unsigned. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
+Check the release notes for the signing status of each MSI. The [release workflow](.github/workflows/windows.yml) supports optional [SignPath](https://signpath.org/) signing for future version tags. Enrollment and certificate approval are pending prerequisites. A checksum verifies file integrity against the release. It does not establish a publisher identity.
 
 The repository owner [soslandzutcev](https://github.com/soslandzutcev) maintains the code, reviews contributions and is responsible for approving signing requests. The [setup guide](installer/Signing.md) describes the approval and signature checks.
 
@@ -137,14 +133,14 @@ WG Split does not collect usage analytics. Update checks contact GitHub for publ
 
 ## License
 
-WG Split source code is available under the [MIT License](LICENSE). The prebuilt WireGuardNT library retains its own license bundled in the MSI. The [country dataset](https://github.com/sapics/ip-location-db/tree/3d58ec6a6d9ce765dc7bb017f8e5d655232f4c3a/server-country) is distributed under [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1.0/).
+WG Split source code is available under the [MIT License](LICENSE). The separate sing-box executable is distributed under GPLv3 or later. See the [bundled notice](installer/sing-box-NOTICE.txt), [corresponding source archive](https://github.com/SagerNet/sing-box/archive/refs/tags/v1.14.13.tar.gz) and [upstream build files](https://github.com/SagerNet/sing-box/tree/v1.14.13). The [country dataset](https://github.com/sapics/ip-location-db/tree/3d58ec6a6d9ce765dc7bb017f8e5d655232f4c3a/server-country) is distributed under [PDDL 1.0](https://opendatacommons.org/licenses/pddl/1.0/).
 
 ## Project layout
 
 | Directory | Contents |
 | --- | --- |
 | [src/Desktop](src/Desktop) | WPF window, tray menu, settings and encrypted profile storage |
-| [src/Service](src/Service) | Traffic controller, direct routes, DNS, IPv6 protection and WireGuard lifecycle |
+| [src/Service](src/Service) | TUN supervision, routing configuration, DNS diagnostics and IPv6 protection |
 | [src/Core](src/Core) | Routing policy, profile validation and local named pipe protocol |
 | [installer](installer) | WiX package definition and packaging script |
 | [tests](tests) | Local checks and isolated installation tests |

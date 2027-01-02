@@ -66,7 +66,7 @@ namespace WGSplit
             using (Stream xaml = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 Window = (Window)XamlReader.Load(xaml);
             Find<TextBlock>("AppVersion").Text = "WG Split " + typeof(App).Assembly.GetName().Version.ToString(3) +
-                "  ·  Windows x64  ·  TUN preview";
+                "  ·  Windows x64  ·  WireGuard / TUN";
             Window.MaxHeight = SystemParameters.WorkArea.Height;
             FitDetails(Window.MaxHeight);
             Window.SizeChanged += delegate {
@@ -166,7 +166,7 @@ namespace WGSplit
             Find<Button>("EditRoutes").IsEnabled = editable;
             Find<Button>("SettingsRoutes").IsEnabled = editable;
             if ((busy || active) && Find<StackPanel>("Editor").Visibility == Visibility.Visible) Navigate(false);
-            Find<TextBlock>("Badge").Text = "TUN PREVIEW   /   IPv4";
+            Find<TextBlock>("Badge").Text = "WIREGUARD   /   TUN   /   IPv4";
             var report = Find<TextBox>("Diagnostics");
             string diagnostics = state.Diagnostics ?? (string.IsNullOrEmpty(state.Error) ? "Connect a profile to run the startup check." : state.Error);
             if (report.Text != diagnostics) report.Text = diagnostics;

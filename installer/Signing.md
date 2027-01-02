@@ -4,7 +4,7 @@ Signing is optional until the project has a trusted certificate. A public reposi
 
 ## Enrollment
 
-1. Read the [Foundation conditions](https://signpath.org/terms), enable MFA and [apply as the project owner](https://signpath.org/apply). Disclose the bundled, separately licensed WireGuardNT 1.1 binary and the PDDL country dataset. Confirm that the Foundation accepts the distribution before enabling signing.
+1. Read the [Foundation conditions](https://signpath.org/terms), enable MFA and [apply as the project owner](https://signpath.org/apply). Disclose the bundled, separately licensed sing-box 1.14.13 binary and the PDDL country dataset. Confirm that the Foundation accepts the distribution before enabling signing.
 2. On approval, publish the Foundation credit required by its terms in the README signing policy. Confirm the named reviewers, signing approvers and privacy statement.
 3. Connect only this repository to the [SignPath GitHub integration](https://docs.signpath.io/trusted-build-systems/github). Restrict the release policy to reviewed version tags, the Windows release workflow and GitHub-hosted runners. Protect the release tags and require a human approver. Use a submitter-only token.
 
@@ -14,7 +14,7 @@ Generate the configuration in SignPath from the GitHub artifact ZIP containing o
 
 - Require one copy each of `WGSplit.exe`, `WGSplitBroker.exe` and `WGSplit.Core.dll`. Apply timestamped Authenticode signatures to these three files and then the enclosing MSI with the same production certificate.
 - Restrict PE product names to `WG Split` and enforce matching product and file versions for the three binaries. Check the MSI product and version against the release. Limit input paths to the expected files.
-- Keep the original signed `wireguard.dll` byte for byte. Never sign third-party binaries with the project certificate.
+- Keep the original `sing-box.exe` byte for byte. Never sign third-party binaries with the project certificate.
 - Return the ZIP with the same top-level MSI name. Test the configuration with a pre-release tag before publishing a stable version.
 
 ## GitHub Actions settings
@@ -34,6 +34,6 @@ Store `SIGNPATH_API_TOKEN` as a GitHub Actions secret. Never put it in a reposit
 
 ## Release checks
 
-Only a pushed version tag requests signing. Approve the request in SignPath within 60 minutes after checking the source revision and build. The Windows job checks the returned installer signature, timestamp and publisher before installation. It verifies the installed application signatures and WireGuardNT hash on a disposable runner. The release job publishes the tested MSI with a matching checksum. A failed signing request or validation stops release publication when signing is enabled.
+When enabled, signing runs on version tag pushes and manual runs with publication selected. Approve the request in SignPath within 60 minutes after checking the source revision and build. The Windows job checks the returned installer signature, timestamp and publisher before installation. It verifies the installed application signatures and sing-box hash on a disposable runner. The release job publishes the tested MSI with a matching checksum. A failed signing request or validation stops release publication when signing is enabled.
 
-Branches, pull requests and manual workflow runs build unsigned packages. A trusted signature identifies the publisher. SmartScreen may still warn for a new build.
+Branches, pull requests and manual runs without publication build unsigned packages. A trusted signature identifies the publisher. SmartScreen may still warn for a new build.
