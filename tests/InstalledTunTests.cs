@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -44,6 +45,40 @@ namespace WGSplit
             }
         }
 
+        static void CheckUdp()
+        {
+            using (var echo = new UdpClient(new IPEndPoint(IPAddress.Loopback, 29302)))
+            using (var sender = new UdpClient(AddressFamily.InterNetwork))
+            {
+                echo.Client.ReceiveTimeout = sender.Client.ReceiveTimeout = 5000;
+                var remote = new IPEndPoint(IPAddress.Any, 0);
+                var token = Guid.NewGuid().ToByteArray();
+                sender.Connect(IPAddress.Parse("198.18.1.1"), 9001);
+                sender.Send(token, token.Length);
+                var arrived = echo.Receive(ref remote);
+                Assert(arrived.SequenceEqual(token), "WireGuard UDP request");
+                echo.Send(arrived, arrived.Length, remote);
+                Assert(sender.Receive(ref remote).SequenceEqual(token), "WireGuard UDP response");
+            }
+        }
+
+        static void CheckFullTunnel(Request request, TcpListener sink, TunDnsServer dns)
+        {
+            string label = request.Direct == null ? "full IPv4" : "RU Direct";
+            int before = dns.Answers;
+            var state = Protocol.Send(request);
+            Assert(state.State == "on" && state.Routed, label + " failed to start. " + state.Error);
+            Assert(DirectRoutes.UsesTunnel(IPAddress.Parse("198.19.1.53")), "Expected TUN to cover benchmark DNS");
+            CheckTunnelPayload(sink);
+            CheckUdp();
+            Console.WriteLine("Installed {0} passed bidirectional TCP and UDP.", label);
+            string name = Guid.NewGuid().ToString("N") + ".test.";
+            var lookup = Dns.GetHostAddressesAsync(name);
+            Assert(lookup.Wait(8000) && lookup.Result.Contains(IPAddress.Parse("198.18.1.1")) &&
+                dns.Answers > before, "Windows resolver did not receive the unique test answer via WireGuard.");
+            Console.WriteLine("Installed {0} passed Windows DNS through the disposable peer.", label);
+        }
+
         static void InstalledTunTests(IPAddress gateway)
         {
             var server = GeneratePeerKeys();
@@ -58,8 +93,11 @@ namespace WGSplit
                 } },
                 outbounds = new[] { new { type = "direct", tag = "local" } },
                 route = new { auto_detect_interface = true, final = "local", rules = new object[] {
+                    new { ip_cidr = new[] { "198.19.1.53/32" }, port = 53, action = "route", outbound = "local",
+                        override_address = "127.0.0.1", override_port = 29303 },
                     new { ip_cidr = new[] { "198.18.1.1/32" }, action = "route", outbound = "local",
-                        override_address = "127.0.0.1", override_port = 29302 }
+                        override_address = "127.0.0.1", override_port = 29302 },
+                    new { action = "reject" }
                 } }
             };
             var request = new Request { Command = "connect", Id = Guid.NewGuid().ToString("N"),
@@ -68,6 +106,7 @@ namespace WGSplit
                     "\nAllowedIPs = 198.18.1.1/32\nEndpoint = 127.0.0.1:51831\n" };
             var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sing-box.exe"),
                 "run -c stdin") { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true };
+            using (var dns = new TunDnsServer())
             using (var remote = Process.Start(start))
             {
                 var sink = new TcpListener(IPAddress.Loopback, 29302);
@@ -77,19 +116,6 @@ namespace WGSplit
                     TunEngine.WriteConfig(remote, new JavaScriptSerializer().Serialize(peer));
                     Assert(!remote.WaitForExit(500), "Local WireGuard peer failed to start.");
                     var state = Protocol.Send(request);
-                    if (!state.Active)
-                    {
-                        // This config contains only disposable test keys and is never written to disk.
-                        var profile = Profile.Parse(request.Config);
-                        var config = TunConfig.Create(profile, null,
-                            LocalNetworks.Capture(), IPAddress.Loopback);
-                        using (var probe = new TunEngine())
-                        {
-                            try { probe.Start(config.Replace("\"disabled\":true", "\"level\":\"info\""),
-                                delegate(object sender, DataReceivedEventArgs entry) { if (entry.Data != null) Console.WriteLine(entry.Data); }); }
-                            catch (IOException e) { Console.WriteLine(e.Message); }
-                        }
-                    }
                     Assert(state.Routed && state.State == "on", "Installed TUN failed. " + state.Error);
                     Assert(!DirectRoutes.UsesTunnel(gateway, TunEngine.Name) &&
                         DirectRoutes.UsesTunnel(IPAddress.Parse("198.18.1.1"), TunEngine.Name), "TUN or LAN route missing.");
@@ -98,6 +124,13 @@ namespace WGSplit
                     Assert(!DirectRoutes.UsesTunnel(IPAddress.Parse("203.0.113.1")), "Subnet-only VPN captured unrelated IPv4.");
                     CheckTunnelPayload(sink);
                     Console.WriteLine("Installed TUN passed bidirectional WireGuard TCP for the subnet-only profile.");
+                    request.Command = "switch";
+                    request.ExpectedId = request.Id;
+                    request.Config = request.Config.Replace("[Peer]", "DNS = 198.19.1.53\n[Peer]")
+                        .Replace("198.18.1.1/32", "0.0.0.0/0, ::/0");
+                    CheckFullTunnel(request, sink, dns);
+                    request.Direct = "countries/1|vpn|RU=direct";
+                    CheckFullTunnel(request, sink, dns);
                 }
                 finally
                 {

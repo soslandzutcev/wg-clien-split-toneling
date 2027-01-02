@@ -68,8 +68,23 @@ try {
     } finally {
         if (!$desktop.HasExited) { Stop-Process -Id $desktop.Id -Force }
     }
-    & .\build\WGSplit.Tests.exe --installed
-    if ($LASTEXITCODE) { throw 'Tunnel test failed.' }
+    # Keep runner traffic on the existing gateway while the installed service
+    # creates real /1 routes. Leave 198.18.0.0/15 for the disposable peer.
+    $gateway = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' |
+        Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
+    $guards = @()
+    try {
+        foreach ($prefix in '0.0.0.0/2','64.0.0.0/2','128.0.0.0/2','192.0.0.0/6','196.0.0.0/7',
+                 '198.0.0.0/12','198.16.0.0/15','198.20.0.0/14','198.24.0.0/13','198.32.0.0/11',
+                 '198.64.0.0/10','198.128.0.0/9','199.0.0.0/8','200.0.0.0/5','208.0.0.0/4') {
+            $guards += New-NetRoute -DestinationPrefix $prefix -InterfaceIndex $gateway.InterfaceIndex `
+                -NextHop $gateway.NextHop -PolicyStore ActiveStore
+        }
+        & .\build\WGSplit.Tests.exe --installed
+        if ($LASTEXITCODE) { throw 'Tunnel test failed.' }
+    } finally {
+        foreach ($guard in $guards) { Remove-NetRoute -InputObject $guard -Confirm:$false }
+    }
     if (Get-NetRoute -AddressFamily IPv4 | Where-Object { $_.RouteMetric -eq 347 -and $_.DestinationPrefix -like "198.18.*" }) {
         throw "A benchmark route was left behind."
     }

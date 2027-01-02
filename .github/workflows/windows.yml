@@ -2,7 +2,7 @@ name: Windows client
 
 on:
   push:
-    branches: [experiment/tun-routing]
+    branches: [experiment/tun-diagnostics]
     tags: ['v*-tun.*']
   pull_request:
   workflow_dispatch:
@@ -67,7 +67,7 @@ jobs:
           } elseif ($env:GITHUB_REF_TYPE -eq 'tag') {
               $tag = $env:GITHUB_REF_NAME
           }
-          if ($tag) { .\build.ps1 -Tag $tag } else { .\build.ps1 }
+          if ($tag) { .\build.ps1 -Tag $tag } else { .\build.ps1 -Tag v0.5.7-tun.2 }
           "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Encoding utf8 -Append
       - name: Upload MSI for SignPath
         if: steps.package.outputs.tag != '' && (github.event_name == 'push' || inputs.publish) && vars.SIGNPATH_ENABLED == 'true'
