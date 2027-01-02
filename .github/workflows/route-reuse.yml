@@ -1,0 +1,46 @@
+name: Route reuse experiment
+
+on:
+  push:
+    branches: [experiment/route-reuse]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: .\build.ps1 -SkipInstaller
+      - name: Compare cold and warm routes on a disposable host
+        env:
+          WG_TEST_ENV: ${{ runner.environment }}
+        run: |
+          $service = Get-CimInstance Win32_Service -Filter "Name='Wcmsvc'"
+          if ($service.ProcessId) {
+              $env:WG_WCM_PID = $service.ProcessId
+              $group = Get-CimInstance Win32_Service -Filter "ProcessId=$($service.ProcessId)"
+              Write-Host "WCM host includes $($group.Name -join ', ')"
+          } else {
+              Write-Host 'WCM host unavailable. Only route timings will be reported.'
+          }
+          function Get-BenchmarkRoutes {
+              Get-NetRoute -AddressFamily IPv4 -PolicyStore ActiveStore | Where-Object {
+                  $_.DestinationPrefix -match '^198\.(18|19)\.'
+              }
+          }
+          if (Get-BenchmarkRoutes) { throw 'Benchmark range is already in use.' }
+          try {
+              & .\build\WGSplit.Tests.exe --route-reuse
+              if ($LASTEXITCODE) { throw 'Route reuse test failed.' }
+          } finally {
+              if (Get-BenchmarkRoutes) { throw 'Residual routes after test.' }
+              Write-Host 'Benchmark range clean.'
+          }

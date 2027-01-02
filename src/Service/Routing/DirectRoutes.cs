@@ -10,7 +10,7 @@ using System.Threading;
 namespace WGSplit
 {
     // IPv4 subset of SOCKADDR_INET and MIB_IPFORWARD_ROW2 in the Windows x64 ABI.
-    internal sealed class DirectRoutes : IDisposable
+    internal sealed partial class DirectRoutes : IDisposable
     {
         [StructLayout(LayoutKind.Explicit, Size = 28)]
         struct SocketAddress
