@@ -167,10 +167,20 @@ namespace WGSplit
             Find<Button>("SettingsRoutes").IsEnabled = editable;
             if ((busy || active) && Find<StackPanel>("Editor").Visibility == Visibility.Visible) Navigate(false);
             Find<TextBlock>("Badge").Text = "TUN PREVIEW   /   IPv4";
+            var report = Find<TextBox>("Diagnostics");
+            string diagnostics = state.Diagnostics ?? (string.IsNullOrEmpty(state.Error) ? "Connect a profile to run the startup check." : state.Error);
+            if (report.Text != diagnostics) report.Text = diagnostics;
             if (state.State == "on" && state.Routed)
             {
                 title = "TUN active";
-                subtitle = "WireGuard handshake unavailable";
+                subtitle = "Peer not verified.";
+                if (state.DnsCheck == "checking") subtitle = "Checking VPN DNS…";
+                else if (state.DnsCheck == "verified") subtitle = "VPN DNS replied at startup.";
+                else if (state.DnsCheck != null && state.DnsCheck != "skipped")
+                {
+                    title = "Check VPN";
+                    subtitle = "See Settings for diagnostics.";
+                }
                 note = "VPN statistics unavailable   ·   " + (p != null && p.Full ? "External IPv6 blocked" : "Profile routes only");
             }
             else if (state.State == "on")

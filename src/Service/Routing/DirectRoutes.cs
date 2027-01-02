@@ -110,6 +110,21 @@ namespace WGSplit
             if (!lan.HasInterface(index)) throw new IOException("A Wi-Fi, Ethernet or Bluetooth PAN gateway is required.");
         }
 
+        // Resolve the WireGuard transport before installing the TUN routes.
+        // Querying the local routing table does not send packets to the peer.
+        internal static string PhysicalInterface(IPAddress endpoint, LocalNetworks lan)
+        {
+            uint index;
+            if (GetBestInterface(BitConverter.ToUInt32(endpoint.GetAddressBytes(), 0), out index) != 0 ||
+                !lan.HasInterface(index)) throw new IOException("No physical route to the peer.");
+            var nic = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(n =>
+                n.OperationalStatus == OperationalStatus.Up && n.Supports(NetworkInterfaceComponent.IPv4) &&
+                n.GetIPProperties().GetIPv4Properties().Index == index);
+            if (nic == null) throw new IOException("Interface disappeared.");
+            string name = nic.Name;
+            return name;
+        }
+
         internal static bool UsesTunnel(IPAddress ip, string name = Tunnel.Name)
         {
             uint index;

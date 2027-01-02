@@ -13,6 +13,7 @@ namespace WGSplit
     internal sealed class TunEngine : IDisposable
     {
         public const string Name = "WGSplit-TUN";
+        public readonly TunDiagnostics Health = new TunDiagnostics();
         Process process;
         JobHandle job;
 
@@ -69,7 +70,7 @@ namespace WGSplit
             Console.InputEncoding = new UnicodeEncoding(false, false);
         }
 
-        public void Start(string config, DataReceivedEventHandler diagnostics = null)
+        public void Start(string config)
         {
             if (Ready()) throw new IOException("TUN already active.");
             job = CreateJobObject(IntPtr.Zero, null);
@@ -83,7 +84,8 @@ namespace WGSplit
             };
             process = Process.Start(start);
             if (!AssignProcessToJobObject(job, process.Handle)) throw new IOException("Cannot supervise engine.");
-            if (diagnostics != null) process.ErrorDataReceived += diagnostics;
+            process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs entry) { Health.Observe(entry.Data); };
+            process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs entry) { Health.Observe(entry.Data); };
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             // The child cannot start routing until the job owns it and stdin closes.
@@ -91,7 +93,11 @@ namespace WGSplit
             var timer = Stopwatch.StartNew();
             while (Running && timer.ElapsedMilliseconds < 15000)
             {
-                if (Ready() && !process.WaitForExit(350)) return;
+                if (Ready() && !process.WaitForExit(350))
+                {
+                    Health.Start();
+                    return;
+                }
                 Thread.Sleep(100);
             }
             if (!Running)
@@ -104,6 +110,7 @@ namespace WGSplit
 
         public void Dispose()
         {
+            Health.Stop();
             if (job != null) job.Dispose();
             if (process == null) return;
             try

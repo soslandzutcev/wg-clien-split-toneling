@@ -40,7 +40,7 @@ namespace WGSplit
             if (cidrs.Length > 0) rules.Add(new { ip_cidr = cidrs, action = "route", outbound });
         }
 
-        public static string Create(Profile profile, RoutingPolicy policy, LocalNetworks lan, IPAddress endpoint)
+        public static string Create(Profile profile, RoutingPolicy policy, LocalNetworks lan, IPAddress endpoint, TunDiagnostics health = null, string transport = null)
         {
             var fields = profile.Config.Split('\n').Where(line => line.Contains(" = "))
                 .Select(line => line.Trim().Split(new[] { " = " }, 2, StringSplitOptions.None))
@@ -62,6 +62,9 @@ namespace WGSplit
             };
             if (IPAddress.IsLoopback(endpoint)) wg.Add("inet4_bind_address", IPAddress.Loopback.ToString());
 
+            if (!IPAddress.IsLoopback(endpoint) && !string.IsNullOrEmpty(transport))
+                wg.Add("bind_interface", transport);
+
             var capture = CaptureRoutes(profile, lan);
             if (capture.Length == 0) throw new InvalidDataException("Profile routes only cover directly connected networks.");
             var resolvers = profile.Dns == "System default" ? new IPAddress[0] :
@@ -71,6 +74,9 @@ namespace WGSplit
             string address = choices.First(a => !lan.Contains(IPAddress.Parse(a)) &&
                 !profile.Addresses.Contains(a) && !resolvers.Contains(IPAddress.Parse(a)));
             bool useDns = resolvers.Length > 0;
+            var viaVpn = resolvers.Select(ip => !lan.Contains(ip) &&
+                (policy != null || profile.Full || capture.Any(prefix => Includes(prefix, ip)))).ToArray();
+            if (health != null) health.Configure(address, useDns && viaVpn[0], useDns, profile.Full, policy);
             var tun = new {
                 type = "tun", tag = "capture", interface_name = TunEngine.Name, stack = "gvisor",
                 address = new[] { address + "/30" }, auto_route = true, strict_route = useDns, mtu,
@@ -92,7 +98,7 @@ namespace WGSplit
             }
 
             var config = new Dictionary<string, object> {
-                { "log", new { disabled = true } },
+                { "log", new { level = "error" } },
                 { "endpoints", new[] { wg } }, { "inbounds", new[] { tun } },
                 { "outbounds", new[] { new { type = "direct", tag = "direct" } } },
             };
@@ -103,7 +109,7 @@ namespace WGSplit
             {
                 var servers = resolvers.Select((ip, index) => new {
                     type = "udp", tag = "dns" + index, server = ip.ToString(),
-                    detour = !lan.Contains(ip) && (policy != null || profile.Full || capture.Any(prefix => Includes(prefix, ip))) ? "wg" : "direct"
+                    detour = viaVpn[index] ? "wg" : "direct"
                 }).ToArray();
                 config.Add("dns", new { servers, final = "dns0", strategy = "ipv4_only", reverse_mapping = policy != null });
                 routing.Add("default_domain_resolver", "dns0");

@@ -90,6 +90,9 @@ namespace WGSplit
             view.Paint(profile, new Status { State = "on", Routed = true }, null);
             Assert(view.Find<TextBlock>("Headline").Text == "TUN active" &&
                 view.Find<StackPanel>("SessionTraffic").Visibility == Visibility.Collapsed, "TUN does not claim handshake or VPN counters");
+            view.Paint(profile, new Status { State = "on", Routed = true, DnsCheck = "timeout", Diagnostics = "No VPN DNS reply." }, null);
+            Assert(view.Find<TextBlock>("Headline").Text == "Check VPN" &&
+                view.Find<TextBox>("Diagnostics").Text == "No VPN DNS reply.", "Unreachable TUN peer warning");
             var onlineState = new Status { State = "on", Handshake = now,
                 Received = 1234567890, Sent = 187500000,
                 Usage = new Traffic { ProfileId = profile.Id.ToString("N"), TodayRx = 2100000000, TodayTx = 250000000,

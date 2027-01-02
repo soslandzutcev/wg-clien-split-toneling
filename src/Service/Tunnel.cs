@@ -41,6 +41,7 @@ namespace WGSplit
             {
                 result.Id = profileId;
                 result.Routed = true;
+                engine.Health.Apply(result);
                 result.State = engine.Running ? "on" : "failed";
                 return result;
             }
@@ -62,11 +63,19 @@ namespace WGSplit
             IPAddress endpoint;
             if (!IPAddress.TryParse(host, out endpoint))
                 endpoint = Dns.GetHostAddresses(host).First(ip => ip.AddressFamily == AddressFamily.InterNetwork);
+            stage = "find a Wi-Fi, Ethernet or Bluetooth route to the peer";
+            string transport = IPAddress.IsLoopback(endpoint) ? null : DirectRoutes.PhysicalInterface(endpoint, lan);
             stage = "prepare the TUN routing policy";
-            var config = TunConfig.Create(profile, policy, lan, endpoint);
-            stage = "start the TUN engine";
             engine = new TunEngine();
-            engine.Start(config);
+            var config = TunConfig.Create(profile, policy, lan, endpoint, engine.Health, transport);
+            stage = "start the TUN engine";
+            try { engine.Start(config); }
+            catch
+            {
+                string reason = engine.Health.Warning;
+                if (reason != null) stage += ". " + reason.TrimEnd('.');
+                throw;
+            }
             profileId = id;
         }
     }

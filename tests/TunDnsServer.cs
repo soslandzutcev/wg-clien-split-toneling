@@ -11,7 +11,6 @@ namespace WGSplit
     {
         readonly UdpClient server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 29303));
         readonly Thread worker;
-        public volatile bool Silent = false;
         public int Answers;
 
         public TunDnsServer()
@@ -28,7 +27,7 @@ namespace WGSplit
                 while (true)
                 {
                     byte[] query = server.Receive(ref remote);
-                    if (Silent || query.Length < 17 || query[5] != 1) continue;
+                    if (query.Length < 17 || query[5] != 1) continue;
                     int end = Array.IndexOf(query, (byte)0, 12);
                     if (end < 12 || end + 5 > query.Length) continue;
                     string name = Encoding.ASCII.GetString(query, 12, end - 12);

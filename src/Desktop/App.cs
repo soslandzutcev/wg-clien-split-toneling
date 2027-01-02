@@ -234,6 +234,7 @@ namespace WGSplit
             view.UpdateSpeed(visible ? state : null, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
             if (command == "status" && state.State == "on" && before.State == "on" && state.Id == before.Id &&
                 state.Handshake == before.Handshake && before.Routed == state.Routed &&
+                state.Diagnostics == before.Diagnostics && state.DnsCheck == before.DnsCheck &&
                 state.Connected == (connectedIcon == tray.Icon))
                 view.PaintTraffic(Selected, state);
             else Update();
@@ -248,7 +249,7 @@ namespace WGSplit
                 else if (Enabled("Notifications"))
                     tray.ShowBalloonTip(3000, "WG Split", view.Find<TextBlock>("Headline").Text, System.Windows.Forms.ToolTipIcon.Info);
             }
-            timer.Interval = TimeSpan.FromSeconds(visible ? (state.State == "on" ? 1 : 10) : 45);
+            timer.Interval = TimeSpan.FromSeconds(state.DnsCheck == "checking" ? 1 : visible ? (state.State == "on" ? 1 : 10) : 45);
             timer.Start();
         }
     }

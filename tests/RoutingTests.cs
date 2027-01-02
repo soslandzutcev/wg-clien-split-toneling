@@ -37,6 +37,13 @@ namespace WGSplit
         static void PolicyTests(Profile p, Vault vault)
         {
             LocalNetworkTests(p);
+            var diagnostics = new TunDiagnostics();
+            diagnostics.Configure("172.31.254.1", false, true, true, null);
+            diagnostics.Observe("ERROR dns: timeout for private.test " + Key());
+            var report = new Status();
+            diagnostics.Apply(report);
+            Assert(report.DnsCheck == "skipped" && !report.Diagnostics.Contains("private.test") &&
+                report.Diagnostics.EndsWith("DNS exchange failed."), "Direct DNS is not proof of VPN and raw logs stay private");
             string ranges = "203.0.113.0/24\n192.0.2.128/25";
             var policy = new RoutingPolicy(p, ranges);
             Assert(policy.IsDirect(IPAddress.Parse("192.0.2.128")), "CIDR lower boundary");

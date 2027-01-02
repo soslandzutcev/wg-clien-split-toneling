@@ -22,6 +22,7 @@ namespace WGSplit
         public long Handshake, Received, Sent;
         public Traffic Usage;
         public bool Routed;
+        public string DnsCheck, Diagnostics;
         public bool Connected
         {
             get

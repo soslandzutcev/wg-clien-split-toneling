@@ -7,6 +7,8 @@ namespace WGSplit
     {
         static readonly string Marker = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "routing.active");
 
+        string lastFailure;
+
         public void Recover()
         {
             if (File.Exists(Marker)) Stop();
@@ -29,9 +31,11 @@ namespace WGSplit
             var status = Tunnel.Inspect();
             if (status.Routed && status.State == "failed")
             {
+                lastFailure = "The TUN process exited. Reconnect to retry.\n" + status.Diagnostics;
                 Stop();
-                status = new Status { Error = "The tunnel or direct gateway changed. Reconnect to restore routing." };
+                status = new Status { Error = "The TUN process exited. Reconnect to retry." };
             }
+            if (!status.Active) status.Diagnostics = lastFailure;
             AttachUsage(status, selected);
             return status;
         }
@@ -84,6 +88,7 @@ namespace WGSplit
                 return state;
             }
             Stop();
+            lastFailure = null;
             string stage = "start WireGuard";
             try
             {
@@ -103,7 +108,8 @@ namespace WGSplit
             catch
             {
                 Stop();
-                state = new Status { Error = "Could not " + stage + ". Session changes were rolled back." };
+                lastFailure = "Could not " + stage + ". Session changes were rolled back.";
+                state = new Status { Error = lastFailure, Diagnostics = lastFailure };
             }
             return state;
         }

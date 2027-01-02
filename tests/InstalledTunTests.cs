@@ -77,18 +77,44 @@ namespace WGSplit
             Assert(lookup.Wait(8000) && lookup.Result.Contains(IPAddress.Parse("198.18.1.1")) &&
                 dns.Answers > before, "Windows resolver did not receive the unique test answer via WireGuard.");
             Console.WriteLine("Installed {0} passed Windows DNS through the disposable peer.", label);
+            var report = WaitForCheck();
+            Assert(report.DnsCheck == "verified" && report.Handshake == 0, "Startup check failed: " + report.Diagnostics);
+            Console.WriteLine("Installed {0} verified the startup DNS check.", label);
+        }
+
+        static Status WaitForCheck()
+        {
+            Status status = null;
+            for (int i = 0; i < 48; i++)
+            {
+                status = Protocol.Send(new Request { Command = "status" });
+                if (status.DnsCheck != "checking") break;
+                Thread.Sleep(200);
+            }
+            return status;
         }
 
         static void InstalledTunTests(IPAddress gateway)
         {
+            var home = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Select(n => n.GetIPProperties()).First(n => n.GatewayAddresses.Any(g => g.Address.Equals(gateway)));
+            var ipv4 = home.UnicastAddresses.First(a => a.Address.AddressFamily == AddressFamily.InterNetwork).Address;
+            CheckPeer(gateway, IPAddress.Loopback);
+            CheckPeer(gateway, ipv4);
+        }
+
+        static void CheckPeer(IPAddress gateway, IPAddress transport)
+        {
+            bool loopback = IPAddress.IsLoopback(transport);
+            Console.WriteLine("Installed peer binding: " + (loopback ? "loopback" : "local Ethernet address"));
             var server = GeneratePeerKeys();
             var client = GeneratePeerKeys();
             string secret = Key();
             var peer = new {
                 endpoints = new[] { new {
                     type = "wireguard", tag = "test", system = false, address = new[] { "10.91.0.1/32" },
-                    private_key = server[0], listen_port = 51831, inet4_bind_address = "127.0.0.1",
-                    peers = new[] { new { address = "127.0.0.1", port = 51832, public_key = client[1], pre_shared_key = secret,
+                    private_key = server[0], listen_port = 51831, inet4_bind_address = transport.ToString(),
+                    peers = new[] { new { address = transport.ToString(), port = 51832, public_key = client[1], pre_shared_key = secret,
                         allowed_ips = new[] { "10.91.0.2/32" } } }
                 } },
                 outbounds = new[] { new { type = "direct", tag = "local" } },
@@ -103,7 +129,7 @@ namespace WGSplit
             var request = new Request { Command = "connect", Id = Guid.NewGuid().ToString("N"),
                 Config = "[Interface]\nAddress = 10.91.0.2/24\nListenPort = 51832\nPrivateKey = " + client[0] +
                     "\n[Peer]\nPublicKey = " + server[1] + "\nPresharedKey = " + secret +
-                    "\nAllowedIPs = 198.18.1.1/32\nEndpoint = 127.0.0.1:51831\n" };
+                    "\nAllowedIPs = 198.18.1.1/32\nEndpoint = " + transport + ":51831\n" };
             var start = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sing-box.exe"),
                 "run -c stdin") { UseShellExecute = false, RedirectStandardInput = true, CreateNoWindow = true };
             using (var dns = new TunDnsServer())
@@ -131,6 +157,18 @@ namespace WGSplit
                     CheckFullTunnel(request, sink, dns);
                     request.Direct = "countries/1|vpn|RU=direct";
                     CheckFullTunnel(request, sink, dns);
+                    if (loopback)
+                    {
+                        remote.Kill();
+                        remote.WaitForExit();
+                        var withoutPeer = Protocol.Send(request);
+                        Assert(withoutPeer.Active, "Could not start offline test");
+                        var failure = WaitForCheck();
+                        Assert(failure.Active && !failure.Connected && failure.DnsCheck != "verified" &&
+                            failure.DnsCheck != "checking" && failure.DnsCheck != "skipped" && failure.DnsCheck != null,
+                            "A dead peer cannot pass the startup check");
+                        Console.WriteLine("Installed offline peer reported " + failure.DnsCheck + " while TUN remained up.");
+                    }
                 }
                 finally
                 {

@@ -274,6 +274,10 @@
                 <Button Name="SettingsRoutes" Content="Split tunneling"/>
                 <Button Name="OpenUpdates" Content="Updates" Margin="8,0,0,0"/>
               </StackPanel>
+              <TextBlock Text="TUN DIAGNOSTICS" Style="{StaticResource Label}"/>
+              <TextBox Name="Diagnostics" IsReadOnly="True" IsUndoEnabled="False" TextWrapping="Wrap" BorderThickness="0"
+                       Foreground="#56353B" Background="#FBF5F5" Padding="9,7" Margin="0,5,0,15" FontSize="13"
+                       AutomationProperties.Name="TUN diagnostics"/>
               <TextBlock Text="DESKTOP" Style="{StaticResource Label}"/>
               <CheckBox Name="AutoStart" Content="Launch at Windows sign-in"/>
               <CheckBox Name="Hidden" Content="Start in the system tray"/>
