@@ -17,7 +17,7 @@ namespace WGSplit
             return valid;
         }
 
-        internal int ReconcileBenchmark(RoutingPolicy requested)
+        internal int ReconcileBenchmark(RoutingPolicy requested, bool verifyEach = false)
         {
             var current = gateway;
             if (GetIpForwardEntry2(ref current) != 0 || targetLuid != gateway.Luid ||
@@ -50,7 +50,17 @@ namespace WGSplit
             foreach (var row in live)
             {
                 if (wanted.Remove(row.Destination.Address)) continue;
-                if (!Remove(row)) throw new IOException("Could not remove stale route.");
+                if (verifyEach)
+                {
+                    if (!Remove(row)) throw new IOException("Could not remove stale route.");
+                }
+                else
+                {
+                    // Same snapshot-based deletion as DirectRoutes.Recover. Only on a
+                    // disposable host with exclusive ownership of the benchmark range.
+                    var entry = row;
+                    if (DeleteIpForwardEntry2(ref entry) != 0) throw new IOException("Snapshot deletion failed.");
+                }
                 writes++;
             }
             if (wanted.Count != 0)
@@ -78,10 +88,22 @@ namespace WGSplit
     {
         static void MeasureRoutes(string label, Action action)
         {
-            var watch = Stopwatch.StartNew();
-            action();
-            watch.Stop();
-            Console.WriteLine("ROUTES {0}: {1:F2} ms", label, watch.Elapsed.TotalMilliseconds);
+            int pid;
+            bool observe = int.TryParse(Environment.GetEnvironmentVariable("WG_WCM_PID"), out pid);
+            using (var process = observe ? Process.GetProcessById(pid) : null)
+            {
+                var before = observe ? process.TotalProcessorTime : TimeSpan.Zero;
+                var watch = Stopwatch.StartNew();
+                action();
+                watch.Stop();
+                Console.WriteLine("ROUTES {0}: {1:F2} ms", label, watch.Elapsed.TotalMilliseconds);
+                if (observe)
+                {
+                    process.Refresh();
+                    var delta = process.TotalProcessorTime - before;
+                    Console.WriteLine("ROUTES WCM host during {0}: {1:F0} CPU ms", label, delta.TotalMilliseconds);
+                }
+            }
         }
 
         static void ObserveWcm(string label)
@@ -138,7 +160,13 @@ namespace WGSplit
                         Assert(routes.ReconcileBenchmark(original) == 0, "Warm path rewrote routes");
                     });
                     ObserveWcm("after warm check");
-                    MeasureRoutes("incremental update", delegate {
+                    MeasureRoutes("incremental update with per-row check", delegate {
+                        Assert(routes.ReconcileBenchmark(updated, true) == shift * 2, "Incorrect change count");
+                    });
+                    MeasureRoutes("reverse update from snapshot", delegate {
+                        Assert(routes.ReconcileBenchmark(original) == shift * 2, "Incorrect rollback count");
+                    });
+                    MeasureRoutes("incremental update from snapshot", delegate {
                         Assert(routes.ReconcileBenchmark(updated) == shift * 2, "Incorrect change count");
                     });
                     Assert(routes.ReconcileBenchmark(updated) == 0, "Update was not idempotent");
