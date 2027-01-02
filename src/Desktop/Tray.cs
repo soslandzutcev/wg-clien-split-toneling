@@ -138,6 +138,8 @@ namespace WGSplit
             if (pending != null) { Alert("Please wait for the current operation to finish."); return; }
             if (state.Active && MessageBox.Show("The VPN will keep running. Quit WG Split?", "WG Split",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (state.Retained && MessageBox.Show("Direct routes will stay active and may bypass another VPN. Turn off route retention in Settings to clear them. Quit WG Split?",
+                "WG Split", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             quitting = true;
             timer.Stop();
             tray.Dispose();

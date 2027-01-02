@@ -14,6 +14,7 @@ namespace WGSplit
         public string Command, ExpectedId;
         public string Id;
         public string Config, Direct;
+        public bool KeepDirectRoutes;
     }
 
     public sealed class Status
@@ -22,6 +23,8 @@ namespace WGSplit
         public long Handshake, Received, Sent;
         public Traffic Usage;
         public bool Routed;
+        public bool Retained;
+        public int ReusedRoutes;
         public bool Connected
         {
             get

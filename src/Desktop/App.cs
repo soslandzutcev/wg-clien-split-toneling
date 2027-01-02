@@ -198,7 +198,8 @@ namespace WGSplit
             if (pending != null || quitting || (command == "status" && polling != null)) return;
             timer.Stop();
             var previous = polling;
-            var req = new Request { Command = command, ExpectedId = state.Id };
+            var req = new Request { Command = command, ExpectedId = state.Id, KeepDirectRoutes = Enabled("KeepDirectRoutes") };
+            if (command == "clear-routes") pending = "Clearing routes";
             if (command == "status" && Selected != null) req.Id = Selected.Id.ToString("N");
             if (command == "connect" || command == "switch")
             {

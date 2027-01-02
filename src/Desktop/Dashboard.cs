@@ -165,6 +165,11 @@ namespace WGSplit
             bool editable = !busy && !active && p != null;
             Find<Button>("EditRoutes").IsEnabled = editable;
             Find<Button>("SettingsRoutes").IsEnabled = editable;
+            Find<CheckBox>("KeepDirectRoutes").IsEnabled = !busy;
+            var reuse = Find<TextBlock>("ReuseStatus");
+            reuse.Text = state.Retained ? "Direct routes are still active. Turn this option off to clear them." :
+                state.ReusedRoutes > 0 ? string.Format("Reused {0:N0} direct routes on this connection.", state.ReusedRoutes) : "";
+            reuse.Visibility = reuse.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             if ((busy || active) && Find<StackPanel>("Editor").Visibility == Visibility.Visible) Navigate(false);
             if (state.State == "on")
             {
@@ -182,6 +187,7 @@ namespace WGSplit
             else if (state.State == "unknown") { title = "Status unavailable"; subtitle = "Check the WG Split service."; note = state.Error; }
             else if (state.State == "checking") { title = "Checking status"; subtitle = "Contacting the local service…"; }
             else if (missing) { title = "Repair required"; subtitle = "WireGuardNT is missing."; action = "Get WG Split"; }
+            else if (state.Retained) subtitle = "Direct routes still active.";
             else if (p != null) subtitle = "Ready to connect.";
             if (busy) { title = pending; subtitle = "Applying network settings…"; }
             Find<TextBlock>("Headline").Text = title;

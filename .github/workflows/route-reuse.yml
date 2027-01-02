@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: .\build.ps1 -SkipInstaller
+      - run: .\build.ps1
       - name: Compare cold and warm routes on a disposable host
         env:
           WG_TEST_ENV: ${{ runner.environment }}
@@ -44,3 +44,7 @@ jobs:
               if (Get-BenchmarkRoutes) { throw 'Residual routes after test.' }
               Write-Host 'Benchmark range clean.'
           }
+      - name: Verify installed broker and cleanup
+        env:
+          WG_TEST_ENV: ${{ runner.environment }}
+        run: .\tests\Installed.ps1

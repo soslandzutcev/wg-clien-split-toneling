@@ -116,6 +116,12 @@ namespace WGSplit
             view.FitDetails(800);
             view.Navigate(true);
             Assert(view.Find<StackPanel>("Preferences").Visibility == Visibility.Visible, "Settings");
+            Assert(view.Find<CheckBox>("KeepDirectRoutes").IsChecked == false, "Route retention defaults off");
+            view.Paint(profile, new Status { Retained = true }, null);
+            Assert(view.Find<TextBlock>("Caption").Text.Contains("Direct routes"), "Visible retained routes");
+            view.Paint(profile, new Status { State = "on", Routed = true, ReusedRoutes = 42 }, null);
+            Assert(view.Find<TextBlock>("ReuseStatus").Text.Contains("42"), "Visible route reuse count");
+            view.Paint(profile, new Status(), null);
             var updates = new UpdateDisplay(view);
             var installed = typeof(App).Assembly.GetName().Version;
             Assert(view.Find<TextBlock>("AppVersion").Text.StartsWith("WG Split " + installed.ToString(3) + " "),

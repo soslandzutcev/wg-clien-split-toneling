@@ -175,6 +175,18 @@ jobs:
 
           To verify the download, compare the SHA-256 file with the output of `Get-FileHash .\INSTALLER_NAME` in PowerShell.
           NOTES
+          if [[ "$TAG" == *-routes.* ]]; then
+            cat > preview.md <<'PREVIEW'
+          **Experimental route reuse for Windows x64.** In Settings, enable **Keep direct routes between connections**. Connect, disconnect, then reconnect with the same country rules. Settings shows the number of reused routes. This works with VPN as the default and Direct exceptions.
+
+          **Leave this off if you use another VPN.** Retained Direct routes can override another VPN even after disconnecting WG Split. To remove them, disconnect and turn the option off. Stopping the WG Split service also removes them. CPU improvements on desktop Windows are unconfirmed.
+
+          This preview replaces the installed client. To return to an earlier MSI, uninstall this preview first.
+
+          PREVIEW
+            cat notes.md >> preview.md
+            mv preview.md notes.md
+          fi
           sed -i "s/INSTALLER_NAME/$installer/g; s/SIGNING_STATUS/$signing/g" notes.md
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"

@@ -158,6 +158,7 @@ namespace WGSplit
                 Assert(disconnected.State == "off", "Could not release routes.");
             }
             Console.WriteLine("Direct and VPN paths verified on Windows.");
+            InstalledReuseTests(sample.Config);
         }
     }
 }

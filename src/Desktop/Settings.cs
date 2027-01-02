@@ -24,11 +24,11 @@ namespace WGSplit
             using (var key = Registry.CurrentUser.CreateSubKey(Settings))
             using (var startup = Registry.CurrentUser.CreateSubKey(Run))
             {
-                foreach (string id in new[] { "AutoStart", "Hidden", "Minimize", "CloseTray", "Notifications" })
+                foreach (string id in new[] { "AutoStart", "Hidden", "Minimize", "CloseTray", "Notifications", "KeepDirectRoutes" })
                 {
                     var box = view.Find<CheckBox>(id);
                     box.IsChecked = id == "AutoStart" ? startup.GetValue("WGSplit") != null :
-                        (int)key.GetValue(id, id == "Hidden" ? 0 : 1) != 0;
+                        (int)key.GetValue(id, id == "Hidden" || id == "KeepDirectRoutes" ? 0 : 1) != 0;
                     box.Click += delegate {
                         try
                         {
@@ -42,6 +42,8 @@ namespace WGSplit
                             }
                             else using (var prefs = Registry.CurrentUser.CreateSubKey(Settings))
                                 prefs.SetValue(id, Enabled(id) ? 1 : 0);
+                            if (id == "KeepDirectRoutes" && !Enabled(id) && !state.Active)
+                                Refresh("clear-routes");
                         }
                         catch { box.IsChecked = !box.IsChecked; Alert("Windows could not save this setting."); }
                     };

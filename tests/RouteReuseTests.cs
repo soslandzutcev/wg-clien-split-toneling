@@ -1,91 +1,60 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading;
 
 namespace WGSplit
 {
-    // Test assembly only. The disposable host starts with an empty benchmark range.
-    internal sealed partial class DirectRoutes
-    {
-        static bool BenchmarkHost(uint address)
-        {
-            bool valid = (address & 0xffff) == 0x12c6; // 198.18.x.x in the Windows row
-            return valid;
-        }
-
-        internal int ReconcileBenchmark(RoutingPolicy requested, bool verifyEach = false)
-        {
-            var current = gateway;
-            if (GetIpForwardEntry2(ref current) != 0 || targetLuid != gateway.Luid ||
-                targetHop != gateway.Next.Address || requested.Rules.DefaultDirect)
-                throw new IOException("Direct gateway unavailable or incompatible.");
-
-            var wanted = new HashSet<uint>();
-            foreach (var prefix in requested.Exceptions)
-            {
-                uint address = unchecked((uint)IPAddress.HostToNetworkOrder((int)prefix.Network));
-                if (!BenchmarkHost(address) || prefix.Length != 32 || lan.Overrides(prefix.Network, 32))
-                    throw new InvalidDataException("Expected isolated benchmark hosts.");
-                wanted.Add(address);
-            }
-            var owned = new HashSet<uint>();
-            using (var reader = new BinaryReader(File.OpenRead(Journal)))
-            {
-                if (reader.ReadUInt64() != targetLuid || reader.ReadUInt32() != targetHop)
-                    throw new IOException("Gateway changed.");
-                while (reader.BaseStream.Position < reader.BaseStream.Length)
-                {
-                    uint address = reader.ReadUInt32();
-                    if (!BenchmarkHost(address) || reader.ReadByte() != 32) throw new InvalidDataException();
-                    owned.Add(address);
-                }
-            }
-            var live = Snapshot(targetLuid, targetHop)
-                .Where(r => r.Length == 32 && owned.Contains(r.Destination.Address)).ToArray();
-            int writes = 0;
-            foreach (var row in live)
-            {
-                if (wanted.Remove(row.Destination.Address)) continue;
-                if (verifyEach)
-                {
-                    if (!Remove(row)) throw new IOException("Could not remove stale route.");
-                }
-                else
-                {
-                    // Same snapshot-based deletion as DirectRoutes.Recover. Only on a
-                    // disposable host with exclusive ownership of the benchmark range.
-                    var entry = row;
-                    if (DeleteIpForwardEntry2(ref entry) != 0) throw new IOException("Snapshot deletion failed.");
-                }
-                writes++;
-            }
-            if (wanted.Count != 0)
-            {
-                // Append for recovery during this one experiment. No entries are shared with other apps.
-                using (var file = new FileStream(Journal, FileMode.Append, FileAccess.Write, FileShare.None))
-                using (var writer = new BinaryWriter(file))
-                {
-                    foreach (uint address in wanted)
-                    {
-                        long position = file.Position;
-                        Install(writer, address, 32);
-                        if (position == file.Position) throw new IOException("Unexpected existing route.");
-                        writes++;
-                    }
-                    writer.Flush();
-                    file.Flush(true);
-                }
-            }
-            return writes;
-        }
-    }
-
     internal static partial class Tests
     {
+        static void InstalledReuseTests(string config)
+        {
+            string id = Guid.NewGuid().ToString("N");
+            var connect = new Request { Command = "connect", Id = id, Config = config,
+                Direct = "198.18.1.0/24\n198.18.2.1/32", KeepDirectRoutes = true };
+            var disconnect = new Request { Command = "disconnect", ExpectedId = id, KeepDirectRoutes = true };
+            var clear = new Request { Command = "clear-routes" };
+            var old = IPAddress.Parse("198.18.1.10");
+            var shared = IPAddress.Parse("198.18.2.1");
+            var added = IPAddress.Parse("198.18.3.8");
+            try
+            {
+                var first = Protocol.Send(connect);
+                Assert(first.Active && first.ReusedRoutes == 0 && !DirectRoutes.UsesTunnel(old), "Initial direct policy");
+                var idle = Protocol.Send(disconnect);
+                Assert(!idle.Active && idle.Retained && !idle.Routed, "Retain only static routes on disconnect");
+                var warm = Protocol.Send(connect);
+                Assert(warm.Active && warm.ReusedRoutes == 2, "Reconnect reuses both prefixes");
+                Assert(Protocol.Send(clear).Active, "Clear command leaves an active VPN alone");
+                var change = new Request { Command = "switch", Id = Guid.NewGuid().ToString("N"),
+                    ExpectedId = id, Config = config, Direct = "198.18.2.1/32\n198.18.3.0/24", KeepDirectRoutes = true };
+                var switched = Protocol.Send(change);
+                Assert(switched.Active && switched.ReusedRoutes == 1 && DirectRoutes.UsesTunnel(old) &&
+                    !DirectRoutes.UsesTunnel(shared) && !DirectRoutes.UsesTunnel(added), "Reconcile a profile switch");
+                var off = Protocol.Send(new Request { Command = "disconnect", ExpectedId = change.Id });
+                Assert(!off.Active && !off.Retained, "Default disconnect clears routes");
+                Assert(Protocol.Send(connect).ReusedRoutes == 0 && Protocol.Send(disconnect).Retained, "Cold reconnect");
+                Assert(!Protocol.Send(clear).Retained, "Disable retention while disconnected");
+                Assert(Protocol.Send(connect).Active && Protocol.Send(disconnect).Retained, "Retain before service stop");
+                using (var service = new System.ServiceProcess.ServiceController(Protocol.Service))
+                {
+                    service.Stop();
+                    service.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(60));
+                    service.Start();
+                    service.WaitForStatus(System.ServiceProcess.ServiceControllerStatus.Running, TimeSpan.FromSeconds(30));
+                }
+                var reset = Protocol.Send(connect);
+                Assert(reset.Active && reset.ReusedRoutes == 0, "Service restart clears retained state");
+                Console.WriteLine("Installed route retention, profile switch, opt-out and service restart verified.");
+            }
+            finally
+            {
+                var current = Protocol.Send(new Request { Command = "status" });
+                Protocol.Send(new Request { Command = "disconnect", ExpectedId = current.Id });
+            }
+        }
+
         static void MeasureRoutes(string label, Action action)
         {
             int pid;
@@ -152,24 +121,21 @@ namespace WGSplit
             ObserveWcm("idle");
             try
             {
-                using (var routes = new DirectRoutes(original, local))
+                var cold = new DirectRoutes(original, local);
+                MeasureRoutes("cold install", delegate { cold.Stage(); });
+                Assert(cold.Close(true) && cold.GatewayStillCurrent(), "Could not retain benchmark routes");
+                ObserveWcm("after install");
+                var warm = new DirectRoutes(original, local, true);
+                MeasureRoutes("warm reconcile", delegate { warm.Stage(true); });
+                Assert(warm.Reused == size && warm.Close(true), "Warm path rewrote routes");
+                ObserveWcm("after warm check");
+                var delta = new DirectRoutes(updated, local, true);
+                MeasureRoutes("incremental update", delegate { delta.Stage(true); });
+                Assert(delta.Reused == size - shift && delta.Close(true), "Incorrect change count");
+                using (var routes = new DirectRoutes(updated, local, true))
                 {
-                    MeasureRoutes("cold install", routes.Stage);
-                    ObserveWcm("after install");
-                    MeasureRoutes("warm reconcile, 0 writes", delegate {
-                        Assert(routes.ReconcileBenchmark(original) == 0, "Warm path rewrote routes");
-                    });
-                    ObserveWcm("after warm check");
-                    MeasureRoutes("incremental update with per-row check", delegate {
-                        Assert(routes.ReconcileBenchmark(updated, true) == shift * 2, "Incorrect change count");
-                    });
-                    MeasureRoutes("reverse update from snapshot", delegate {
-                        Assert(routes.ReconcileBenchmark(original) == shift * 2, "Incorrect rollback count");
-                    });
-                    MeasureRoutes("incremental update from snapshot", delegate {
-                        Assert(routes.ReconcileBenchmark(updated) == shift * 2, "Incorrect change count");
-                    });
-                    Assert(routes.ReconcileBenchmark(updated) == 0, "Update was not idempotent");
+                    routes.Stage(true);
+                    Assert(routes.Reused == size, "Update was not idempotent");
                     string stage = "";
                     Tunnel.Start(competitor, null, local, Guid.NewGuid().ToString("N"), ref stage);
                     Assert(SpinWait.SpinUntil(() => DirectRoutes.UsesTunnel(removed), 5000),
@@ -183,7 +149,7 @@ namespace WGSplit
                     Console.WriteLine("ROUTES VPN path restored after cleanup.");
                 }
             }
-            finally { Tunnel.Stop(); }
+            finally { Tunnel.Stop(); DirectRoutes.Recover(); }
             ObserveWcm("after cleanup");
         }
     }

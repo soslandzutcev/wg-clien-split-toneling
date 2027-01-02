@@ -8,22 +8,54 @@ namespace WGSplit
     {
         static readonly string Marker = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "routing.active");
         DirectRoutes routes;
+        DirectRoutes retained;
+        Timer gatewayWatch;
         PolicyDns dns;
 
         public void Recover()
         {
-            if (File.Exists(Marker)) Stop();
+            Stop();
         }
 
-        public void Stop()
+        void CheckGateway(object sender)
+        {
+            lock (SyncRoot)
+            {
+                if (retained == null || retained != sender) return;
+                try
+                {
+                    if (!retained.GatewayStillCurrent()) Stop();
+                }
+                catch (IOException) { /* Retry cleanup on the next check. */ }
+            }
+        }
+
+        void EndWatch()
+        {
+            if (gatewayWatch != null) gatewayWatch.Dispose();
+            gatewayWatch = null;
+            retained = null;
+        }
+
+        public void Stop(bool keep = false)
         {
             if (dns != null) { dns.Dispose(); dns = null; }
             EndSession();
             Tunnel.Stop();
-            if (routes != null) { routes.Dispose(); routes = null; }
-            if (File.Exists(Marker))
+            if (routes != null)
+            {
+                if (routes.Close(keep)) retained = routes;
+                routes = null;
+            }
+            if (!keep || retained == null || !retained.GatewayStillCurrent())
             {
                 DirectRoutes.Recover();
+                EndWatch();
+            }
+            else if (gatewayWatch == null)
+                gatewayWatch = new Timer(CheckGateway, retained, 5000, 5000);
+            if (File.Exists(Marker))
+            {
                 Ipv6Guard.Remove();
                 File.Delete(Marker);
             }
@@ -39,6 +71,8 @@ namespace WGSplit
             }
             AttachUsage(status, selected);
             status.Routed = routes != null;
+            status.Retained = retained != null;
+            status.ReusedRoutes = routes == null ? 0 : routes.Reused;
             return status;
         }
 
@@ -46,11 +80,18 @@ namespace WGSplit
         {
             if (request == null || request.Version != 1) throw new InvalidDataException();
             var state = Inspect(request.Id);
+            if (request.Command == "clear-routes")
+            {
+                if (!state.Active) Stop();
+                state = Inspect(request.Id);
+                return state;
+            }
             if (request.Command == "forget")
             {
                 Guid removed;
                 if (!Guid.TryParseExact(request.Id, "N", out removed)) throw new InvalidDataException();
                 string key = removed.ToString("N");
+                if (retained != null) { Stop(); state = Inspect(); }
                 if (state.Active && state.Id == key)
                 {
                     if (request.ExpectedId != key)
@@ -74,7 +115,7 @@ namespace WGSplit
             }
             if (request.Command == "disconnect")
             {
-                Stop();
+                Stop(request.KeepDirectRoutes);
                 state = Inspect(request.ExpectedId);
                 return state;
             }
@@ -86,10 +127,13 @@ namespace WGSplit
             if ((state.Active && request.Command != "switch") || !Tunnel.Installed) return state;
             if (Tunnel.ForeignTunnel())
             {
-                state.Error = "Another WireGuard tunnel is active. Disconnect it first. No network settings were changed.";
+                if (retained != null) { Stop(); state = Inspect(); }
+                state.Error = "Another WireGuard tunnel is active. Disconnect it first.";
                 return state;
             }
-            Stop();
+            Stop(request.KeepDirectRoutes && policy != null && !policy.Rules.DefaultDirect);
+            bool reuse = retained != null;
+            EndWatch();
             string stage = "start WireGuard";
             try
             {
@@ -104,8 +148,8 @@ namespace WGSplit
                 if (policy != null)
                 {
                     stage = "install the direct IPv4 routes on the current gateway";
-                    routes = new DirectRoutes(policy, lan);
-                    if (!policy.Rules.DefaultDirect) routes.Stage();
+                    routes = new DirectRoutes(policy, lan, reuse);
+                    if (!policy.Rules.DefaultDirect) routes.Stage(reuse);
                     stage = "reserve local DNS port 53 on loopback";
                     dns = new PolicyDns(policy, routes);
                     dns.Start();
